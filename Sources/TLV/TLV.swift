@@ -66,6 +66,7 @@ public struct TLV8 {
         while idx + 2 <= input.count {
             let typeByte = input[idx]
             let length = Int(input[idx + 1])
+            idx += 2
 
             if idx + length > input.count {
                 throw TLV8Error.malformedTLV

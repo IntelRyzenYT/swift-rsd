@@ -3,6 +3,7 @@ import Foundation
 public enum PairVerifyError: Error, Equatable, LocalizedError {
     case pairVerifyFailed
     case malformedResponse
+    case malformedResponseDetails(String)
     case unexpectedState(expected: UInt8, actual: UInt8?)
     case invalidPairingFile
 
@@ -12,6 +13,8 @@ public enum PairVerifyError: Error, Equatable, LocalizedError {
             "pair-verify handshake failed"
         case .malformedResponse:
             "got a malformed response"
+        case .malformedResponseDetails(let details):
+            "got a malformed response: \(details)"
         case .unexpectedState(let expected, let actual):
             if let actual {
                 "expected state \(expected), got \(actual)"

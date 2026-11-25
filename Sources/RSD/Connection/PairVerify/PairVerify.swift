@@ -1,22 +1,18 @@
-import CryptoKit
 import Foundation
+import Network
+import CryptoKit
 import TLV
 
-extension DeviceConnection {
-    public func performPairVerify() async throws {
-        do {
-            try await performPairVerifyExchange()
-        } catch PairVerifyError.pairVerifyFailed {
-            try await send(buildPairVerifyFailedEvent())
-            throw PairVerifyError.pairVerifyFailed
-        }
-    }
-
-    private func performPairVerifyExchange() async throws {
-        let hostOptionsRequest = try buildHostOptionsRequest()
-        try await send(hostOptionsRequest)
-        _ = try await receive() //discard unneeded response
-
+enum PairVerify {
+    static func performPairVerify(
+        pairingFile: RPPairingFile,
+        onSendHostOptions sendHostOptions: @escaping (HostOptionsRequest) async throws -> (),
+        onSendPairingData sendPairingData: @escaping (PairingDataRequest) async throws -> (),
+        onReceive receive: @escaping () async throws -> Data
+    ) async throws -> SymmetricKey {
+        try await sendHostOptions(HostOptionsRequest.create())
+        _ = try await receive()
+        
         let xPrivateKey = Curve25519.KeyAgreement.PrivateKey()
         let xPublicKey = xPrivateKey.publicKey
 
@@ -25,33 +21,28 @@ extension DeviceConnection {
             TLV8Item(type: .publicKey, value: xPublicKey.rawRepresentation),
         ])
 
-        let pairingDataRequest = try buildPairingDataRequest(tlv8Data: publicKeyTLV8)
-        try await send(pairingDataRequest)
+        let initialPairingDataRequest = PairingDataRequest.create(tlv8Data: publicKeyTLV8)
+        try await sendPairingData(initialPairingDataRequest)
 
         let pairingDataResponse = try await receive()
-        let pairingDataItems = try extractPairingDataTLV8(from: pairingDataResponse)
-        try validatePairVerifyState(pairingDataItems, expected: 0x02)
-        let devicePublicKey = try extractDevicePublicKey(from: pairingDataItems)
-
+        let devicePublicKey = try extractDevicePublicKey(from: pairingDataResponse)
+        
         let sharedSecret = try xPrivateKey.sharedSecretFromKeyAgreement(with: devicePublicKey)
-
-        self.encryptionKey = sharedSecret.hkdfDerivedSymmetricKey(
+        
+        let pairVerifyEncryptionKey = sharedSecret.hkdfDerivedSymmetricKey(
             using: SHA512.self,
             salt: Data("Pair-Verify-Encrypt-Salt".utf8),
             sharedInfo: Data("Pair-Verify-Encrypt-Info".utf8),
             outputByteCount: 32
         )
-
-        let pairingFile = self.getPairingFile()
+        let encryptionKey = SymmetricKey(
+            data: sharedSecret.withUnsafeBytes { Data($0) }
+        )
         let identifierBytes = Data(pairingFile.identifier.utf8)
-
-        guard let edPrivateKeyBytes = Data(base64Encoded: pairingFile.privateKey) else {
-            throw PairVerifyError.invalidPairingFile
-        }
 
         let edSigningKey: Curve25519.Signing.PrivateKey
         do {
-            edSigningKey = try Curve25519.Signing.PrivateKey(rawRepresentation: edPrivateKeyBytes)
+            edSigningKey = try Curve25519.Signing.PrivateKey(rawRepresentation: pairingFile.privateKey)
         } catch {
             throw PairVerifyError.invalidPairingFile
         }
@@ -69,22 +60,29 @@ extension DeviceConnection {
         ])
 
         let nonce = try ChaChaPoly.Nonce(data: Constants.pvMsg03Nonce)
-        let sealedBox = try ChaChaPoly.seal(innerTLV8, using: self.encryptionKey!, nonce: nonce)
+        let sealedBox = try ChaChaPoly.seal(
+            innerTLV8,
+            using: pairVerifyEncryptionKey,
+            nonce: nonce
+        )
+        let ciphertext = sealedBox.ciphertext + sealedBox.tag
 
         let outerTLV8 = TLV8.serialize(items: [
             TLV8Item(type: .state, value: Data([0x03])),
-            TLV8Item(type: .encryptedData, value: sealedBox.ciphertext)
+            TLV8Item(type: .encryptedData, value: ciphertext)
         ])
 
-        let secondPairingDataRequest = try buildPairingDataRequest(
+        let secondPairingDataRequest = PairingDataRequest.create(
             tlv8Data: outerTLV8,
             startNewSession: false
         )
-        try await send(secondPairingDataRequest)
+        try await sendPairingData(secondPairingDataRequest)
 
         let verificationResult = try await receive()
-        let verificationItems = try extractPairingDataTLV8(from: verificationResult)
+        let verificationItems = try PairingDataResponse.decode(fromJson: verificationResult).tlv8Items()
+        
         try validatePairVerifyState(verificationItems, expected: 0x04)
+        
+        return encryptionKey
     }
-
 }
