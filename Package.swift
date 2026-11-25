@@ -17,10 +17,16 @@ let package = Package(
     targets: [
         .target(
             name: "RSD",
+            dependencies: [
+                "TLV"
+            ],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency")
             ],
-        )
+        ),
+        .target(
+            name: "TLV"
+        ),
 
     ]
 )
