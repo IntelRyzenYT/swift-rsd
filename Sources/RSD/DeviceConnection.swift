@@ -1,6 +1,7 @@
 import Foundation
 import Network
 import Synchronization
+import CryptoKit
 
 public struct RPPairingFile: Codable, Sendable {
     var privateKey: String
@@ -23,16 +24,42 @@ public actor DeviceConnection: Sendable {
     private let pairingFile: RPPairingFile
     private var connection: NWConnection?
     private var connectTask: Task<Void, Error>?
+    private var bufferedJSONData = Data()
     private let queue = DispatchQueue(label: "com.kurishu.deviceconnection")
-
+    
+    internal(set) public var encryptionKey: SymmetricKey? {
+        didSet {
+            if let encryptionKey {
+                self.clientKey = HKDF<SHA512>.deriveKey(
+                    inputKeyMaterial: encryptionKey,
+                    salt: Data(),
+                    info: Data("ClientEncrypt-main".utf8),
+                    outputByteCount: 32
+                )
+                
+                self.serverKey = HKDF<SHA512>.deriveKey(
+                    inputKeyMaterial: encryptionKey,
+                    salt: Data(),
+                    info: Data("ServerEncrypt-main".utf8),
+                    outputByteCount: 32
+                )
+            }
+        }
+    }
+    
+    internal var encryptedSequenceNumber: UInt64 = 0
+    
+    internal var clientKey: SymmetricKey?
+    internal var serverKey: SymmetricKey?
     /// initialize with an RPPairingFile struct
-    init(pairingFile: RPPairingFile) {
+    init(pairingFile: RPPairingFile) async throws {
         self.pairingFile = pairingFile
+        try await self.performPairVerify()
     }
 
     /// initialize with a URL to an RPPairingFile
-    init(pairingFileURL: URL) throws {
-        self.init(pairingFile: try RPPairingFile(at: pairingFileURL))
+    init(pairingFileURL: URL) async throws {
+        try await self.init(pairingFile: try RPPairingFile(at: pairingFileURL))
     }
 
     /// function to check whether the DeviceConnection is connected
@@ -157,7 +184,7 @@ public actor DeviceConnection: Sendable {
                 } else if isComplete {
                     continuation.resume(throwing: POSIXError(.ECONNRESET))
                 } else {
-                    continuation.resume(returning: Data())
+                    continuation.resume(throwing: POSIXError(.EIO))
                 }
             }
         }
@@ -169,5 +196,10 @@ public actor DeviceConnection: Sendable {
         connectTask = nil
         connection?.cancel()
         connection = nil
+    }
+
+    // internal getters for extensions
+    internal func getPairingFile() -> RPPairingFile {
+        return self.pairingFile
     }
 }

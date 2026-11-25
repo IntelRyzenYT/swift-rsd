@@ -36,8 +36,12 @@ public enum PairingDataComponentType: UInt8, Sendable {
 }
 
 public struct TLV8Item: Sendable {
-    let type: PairingDataComponentType
-    let value: Data
+    public init(type: PairingDataComponentType, value: Data) {
+        self.type = type
+        self.value = value
+    }
+    public let type: PairingDataComponentType
+    public let value: Data
 }
 
 public struct TLV8 {
@@ -45,7 +49,7 @@ public struct TLV8 {
         case malformedTLV
         case unknownTLV(_ unknown: UInt8)
     }
-    static func serialize(items: [TLV8Item]) -> Data {
+    public static func serialize(items: [TLV8Item]) -> Data {
         var ret = Data()
         for item in items {
             ret.append(item.type.rawValue)
@@ -55,7 +59,7 @@ public struct TLV8 {
         return ret
     }
 
-    static func deserialize(input: Data) throws(TLV8Error) -> [TLV8Item] {
+    public static func deserialize(input: Data) throws(TLV8Error) -> [TLV8Item] {
         var idx = 0
         var result = [TLV8Item]()
 
