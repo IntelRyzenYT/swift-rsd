@@ -1,7 +1,7 @@
 // direct port of https://github.com/jkcoxson/idevice/blob/master/idevice/src/remote_pairing/tlv.rs
 import Foundation
 
-public enum PairingDataComponentType: UInt8 {
+public enum PairingDataComponentType: UInt8, Sendable {
     case method = 0x0
     case identifier = 0x01
     case salt = 0x02
@@ -41,16 +41,16 @@ public struct TLV8Item: Sendable {
 }
 
 public struct TLV8 {
-    public enum TLV8Error {
+    public enum TLV8Error: Error {
         case malformedTLV
-        case unknownTLV(unknown: UInt8)
+        case unknownTLV(_ unknown: UInt8)
     }
     static func serialize(items: [TLV8Item]) -> Data {
         var ret = Data()
         for item in items {
             ret.append(item.type.rawValue)
-            ret.append(item.value.count)
-            ret.append(contentsOf: item.value.bytes)
+            ret.append(UInt8(item.value.count))
+            ret.append(contentsOf: item.value)
         }
         return ret
     }
@@ -61,7 +61,7 @@ public struct TLV8 {
 
         while idx + 2 <= input.count {
             let typeByte = input[idx]
-            let length = input[idx + 1]
+            let length = Int(input[idx + 1])
 
             if idx + length > input.count {
                 throw TLV8Error.malformedTLV
