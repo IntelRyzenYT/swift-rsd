@@ -4,13 +4,13 @@ RSD/RemotePairing service made in pure swift for... some projects we're working 
 
 ### Roadmap
 
-[x] Discover and connect to the device using mDNS
-[ ] hostOptions request
-[ ] Pair-Verify handshake
-[ ] CDTunnel
-[ ] TCP stack
-[ ] RemoteXPC stuff
-[ ] Actual AFC and InstallationProxy implementations
+- [x] Discover and connect to the device using mDNS
+- [ ] hostOptions request
+- [ ] Pair-Verify handshake
+- [ ] CDTunnel
+- [ ] TCP stack
+- [ ] RemoteXPC stuff
+- [ ] Actual AFC and InstallationProxy implementations
 
 
 ### Credits/References
