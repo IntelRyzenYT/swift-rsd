@@ -17,7 +17,7 @@ extension DeviceConnection {
         let ciphertextData = try Envelope<Data>.decodeEncryptedContent(fromJSON: response.contents)
         
         guard ciphertextData.count >= 16 else {
-            throw DeviceConnectionError.invalidState("ciphertext too short")
+            throw RSDError.invalidState("ciphertext too short")
         }
         
         let decrypted = try await self.withUnwrappedCryptoSession { cryptoSession in
@@ -27,7 +27,7 @@ extension DeviceConnection {
         guard let decryptedJsonObject = try JSONSerialization.jsonObject(with: decrypted) as? [String: Any],
               let innerResponse = decryptedJsonObject["response"] as? [String: Any],
               let finalContents = innerResponse["_1"] else {
-            throw DeviceConnectionError.invalidState("failed to parse decrypted response body")
+            throw RSDError.invalidState("failed to parse decrypted response body")
         }
 
         if let string = finalContents as? String {

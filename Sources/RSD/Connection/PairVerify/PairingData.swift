@@ -46,7 +46,7 @@ enum PairingDataResponse: Codable, Sendable {
     func tlv8Items() throws -> [TLV8Item] {
         guard case let .event(event) = self else {
             // not sure how this will ever happen lmao
-            throw DeviceConnectionError.invalidState("Current state was not event")
+            throw RSDError.invalidState("Current state was not event")
         }
 
         guard case let .pairingData(pairingData) = event else {
@@ -54,7 +54,7 @@ enum PairingDataResponse: Codable, Sendable {
                 throw PairVerifyError.malformedResponseDetails("the device rejected: \(rejection)")
             } else {
                 // some mysteries should remain unsolved
-                throw DeviceConnectionError.invalidState("Current event was neither pairingData nor pairingRejectedWithError")
+                throw RSDError.invalidState("Current event was neither pairingData nor pairingRejectedWithError")
             }
         }
   

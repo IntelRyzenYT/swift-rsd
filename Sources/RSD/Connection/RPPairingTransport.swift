@@ -56,7 +56,7 @@ internal actor RPPairingTransport {
 
     private func sendJSON(_ json: Data) async throws {
         guard json.count <= Int(UInt16.max) else {
-            throw DeviceConnectionError.invalidState("RPPairing payload exceeds frame limit")
+            throw RSDError.invalidState("RPPairing payload exceeds frame limit")
         }
         try await sendPacket(
             RPPairingPacket(length: UInt16(json.count), contents: json)
@@ -69,7 +69,7 @@ internal actor RPPairingTransport {
         guard let connection else { throw POSIXError(.ENOTCONN) }
 
         guard packet.contents.count == Int(packet.length) else {
-            throw DeviceConnectionError.invalidState(
+            throw RSDError.invalidState(
                 "RPPairing packet length does not match contents"
             )
         }

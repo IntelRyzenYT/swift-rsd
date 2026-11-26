@@ -1,5 +1,5 @@
 import Foundation
 
-public enum DeviceConnectionError: Error {
+public enum RSDError: Error {
     case invalidState(_ message: String)
 }

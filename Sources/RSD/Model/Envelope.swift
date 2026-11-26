@@ -27,7 +27,7 @@ extension Envelope where Request == JSONValue {
     static func createPlainJSON(content: Data, sequenceNumber: UInt64) throws -> Data {
         let request = try JSONDecoder().decode(JSONValue.self, from: content)
         guard case .object = request else {
-            throw DeviceConnectionError.invalidState("plain RPPairing request must be a JSON object")
+            throw RSDError.invalidState("plain RPPairing request must be a JSON object")
         }
         return try createPlainJSON(request: request, sequenceNumber: sequenceNumber)
     }
@@ -54,7 +54,7 @@ extension Envelope {
             let plain = message["plain"] as? [String: Any],
             let payload = plain["_0"]
         else {
-            throw DeviceConnectionError.invalidState("invalid plain RPPairing envelope")
+            throw RSDError.invalidState("invalid plain RPPairing envelope")
         }
 
         return try JSONSerialization.data(
@@ -72,7 +72,7 @@ extension Envelope {
             let encodedCiphertext = encrypted["_0"] as? String,
             let ciphertext = Data(base64Encoded: encodedCiphertext)
         else {
-            throw DeviceConnectionError.invalidState("invalid encrypted RPPairing envelope")
+            throw RSDError.invalidState("invalid encrypted RPPairing envelope")
         }
 
         return ciphertext

@@ -83,7 +83,7 @@ public actor DeviceConnection: Sendable {
     
     internal func withUnwrappedCryptoSession<T>(body: @escaping (RPPairingCryptoSession) async throws -> T) async throws -> T {
         guard let unwrapped = self.cryptoSession else {
-            throw DeviceConnectionError.invalidState("The Crypto Session was nil! Make sure that performPairVerify has been called successfully")
+            throw RSDError.invalidState("The Crypto Session was nil! Make sure that performPairVerify has been called successfully")
         }
         
         return try await body(unwrapped)
