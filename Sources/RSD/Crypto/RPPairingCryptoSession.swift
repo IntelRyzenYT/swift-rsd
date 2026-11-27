@@ -1,6 +1,6 @@
 import Foundation
 import CryptoKit
-import Synchronization
+import Mutex
 import Network
 
 final class RPPairingCryptoSession: Sendable {

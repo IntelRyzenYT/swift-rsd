@@ -6,7 +6,7 @@ import PackageDescription
 let package = Package(
     name: "RSD",
     platforms: [
-        .iOS(.v18), .macOS(.v15),
+        .iOS("17.4"), .macOS(.v14),
     ],
     products: [
         .library(
@@ -14,11 +14,15 @@ let package = Package(
             targets: ["RSD"]
         )
     ],
+    dependencies: [
+      .package(url: "https://github.com/KurishuTeam/MutexBackport", branch: "main")  
+    ],
     targets: [
         .target(
             name: "RSD",
             dependencies: [
-                "TLV"
+                "TLV",
+                .product(name: "Mutex", package: "MutexBackport")
             ],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency")

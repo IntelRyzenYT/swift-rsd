@@ -1,0 +1,15 @@
+{
+  "originHash" : "b63f18d7074aa5fd06e4015e3191b497fcd372f2d7547d87d91268a9f7c33091",
+  "pins" : [
+    {
+      "identity" : "mutexbackport",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/KurishuTeam/MutexBackport",
+      "state" : {
+        "branch" : "main",
+        "revision" : "23fe084c12a460911b558d52a45f56b0874a72c0"
+      }
+    }
+  ],
+  "version" : 3
+}

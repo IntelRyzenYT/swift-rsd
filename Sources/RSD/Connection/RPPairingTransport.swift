@@ -1,6 +1,6 @@
 import Foundation
 import Network
-import Synchronization
+import Mutex
 import CryptoKit
 
 internal actor RPPairingTransport {
