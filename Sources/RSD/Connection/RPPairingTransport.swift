@@ -6,9 +6,14 @@ import CryptoKit
 internal actor RPPairingTransport {
     private var connection: NWConnection?
     private var connectTask: Task<Void, Error>?
+    private let configuration: DeviceConnection.DeviceConnectionConfiguration
     private let queue = DispatchQueue(label: "com.kurishu.swift-rsd.transport")
 
     internal var sequenceNumber: UInt64 = 0
+    
+    init(configuration: DeviceConnection.DeviceConnectionConfiguration) {
+        self.configuration = configuration
+    }
     
     // connections
 
@@ -166,7 +171,13 @@ internal actor RPPairingTransport {
     }
 
     private func connectToPeer() async throws {
-        let endpoint = NWEndpoint.hostPort(host: .ipv4(.init(Constants.localDevVPNHost)!), port: .init(rawValue: Constants.defaultRemotePairingPort)!)
+        guard let port = NWEndpoint.Port(rawValue: configuration.port) else {
+            throw RSDError.invalidState("Invalid port: \(configuration.port)")
+        }
+        let endpoint = NWEndpoint.hostPort(
+            host: NWEndpoint.Host(configuration.host), 
+            port: port
+        )
         do {
             try await openTCP(to: endpoint)
             return

@@ -23,19 +23,45 @@ public struct RPPairingFile: Codable, Sendable {
 public actor DeviceConnection: Sendable {
     private let pairingFile: RPPairingFile
     
-    private let transport = RPPairingTransport()
+    private let transport: RPPairingTransport
     internal var cryptoSession: RPPairingCryptoSession?
     internal(set) public var encryptionKey: SymmetricKey?
     
+    /// Allows for custom ip and port for communication
+    public enum DeviceConnectionConfiguration: Sendable {
+        case ipAndPort(String, UInt16)
+
+        public static let normal = Self.ipAndPort(
+            Constants.localDevVPNHost,
+            Constants.defaultRemotePairingPort
+        )
+
+        var host: String {
+            switch self {
+            case let .ipAndPort(ip, _): return ip
+            }
+        }
+
+        var port: UInt16 {
+            switch self {
+            case let .ipAndPort(_, port): return port
+            }
+        }
+    }
+    
+    internal let configuration: DeviceConnectionConfiguration
+    
     /// initialize with an RPPairingFile struct
-    public init(pairingFile: RPPairingFile) async throws {
+    public init(pairingFile: RPPairingFile, configuration: DeviceConnectionConfiguration = .normal) async throws {
         self.pairingFile = pairingFile
+        self.configuration = configuration
+        self.transport = RPPairingTransport(configuration: configuration)
         try await self.performPairVerify()
     }
 
     /// initialize with a URL to an RPPairingFile
-    public init(pairingFileURL: URL) async throws {
-        try await self.init(pairingFile: try RPPairingFile(at: pairingFileURL))
+    public init(pairingFileURL: URL, configuration: DeviceConnectionConfiguration = .normal) async throws {
+        try await self.init(pairingFile: try RPPairingFile(at: pairingFileURL), configuration: configuration)
     }
     
     /// perform a pair verify handshake
