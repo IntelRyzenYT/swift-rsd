@@ -1,59 +1,68 @@
 import Foundation
+import RSDShared
 
-public struct RPPairingPacket: Sendable {
-    public enum ParsingError: LocalizedError {
+package struct CDTunnelPacket: Sendable {
+    package enum ParsingError: LocalizedError {
         case invalidMagic
         case exceedsMaxLength
         case tooSmall
-        
-        public var errorDescription: String? {
+
+        package var errorDescription: String? {
             switch self {
             case .invalidMagic:
-                 "The RPPairing magic was invalid."
+                "The CDTunnel magic was invalid."
             case .exceedsMaxLength:
-                "The RPPairing payload exceeds the maximum length"
+                "The CDTunnel payload exceeds the maximum length."
             case .tooSmall:
-                "The RPPairing packet's size is too low."
+                "The CDTunnel packet's size is too low."
             }
         }
     }
-    public var magic: Data
-    public var length: UInt16
-    public var contents: Data
-    
-    public func serialize() -> Data {
-        var frame = Data(capacity: magic.count + 2 + contents.count)
+
+    package var magic: Data
+    package var length: UInt16
+    package var content: Data
+
+    package func serialize() -> Data {
+        var frame = Data(capacity: magic.count + 2 + content.count)
         frame.append(magic)
+
         var bigEndianLength = length.bigEndian
-        withUnsafeBytes(of: &bigEndianLength) { frame.append(contentsOf: $0) }
-        frame.append(contents)
-        
+        withUnsafeBytes(of: &bigEndianLength) {
+            frame.append(contentsOf: $0)
+        }
+
+        frame.append(content)
         return frame
     }
-    
-    public static func lengthFromHeader(header: Data) throws -> UInt16 {
-        let magicCount = Constants.rppairingMagic.count
+
+    package static func lengthFromHeader(header: Data) throws -> UInt16 {
+        let magicCount = RSDConstants.cdTunnelMagic.count
+
         guard header.count >= magicCount + 2 else {
             throw ParsingError.tooSmall
         }
-        guard header.starts(with: Constants.rppairingMagic) else {
+
+        guard header.starts(with: RSDConstants.cdTunnelMagic) else {
             throw ParsingError.invalidMagic
         }
-        
-        return (UInt16(header[magicCount]) << 8) | UInt16(header[magicCount + 1])
+
+        return (UInt16(header[magicCount]) << 8)
+            | UInt16(header[magicCount + 1])
     }
-    
-    public init(from packetData: Data) throws {
-        let expectedMagic = Constants.rppairingMagic
+
+    package init(from packetData: Data) throws {
+        let expectedMagic = RSDConstants.cdTunnelMagic
         let expectedMagicLength = expectedMagic.count
         let headerLength = expectedMagicLength + 2
-        
+
         guard packetData.count >= headerLength else {
             throw ParsingError.tooSmall
         }
-        
+
         let start = packetData.startIndex
         let magic = packetData[start..<(start + expectedMagicLength)]
+
         guard Data(magic) == expectedMagic else {
             throw ParsingError.invalidMagic
         }
@@ -61,20 +70,22 @@ public struct RPPairingPacket: Sendable {
         let lengthOffset = start + expectedMagicLength
         let length = (UInt16(packetData[lengthOffset]) << 8)
             | UInt16(packetData[lengthOffset + 1])
+
         let payloadStart = start + headerLength
         let payloadEnd = payloadStart + Int(length)
+
         guard payloadEnd <= packetData.endIndex else {
             throw ParsingError.exceedsMaxLength
         }
 
         self.magic = Data(magic)
         self.length = length
-        self.contents = Data(packetData[payloadStart..<payloadEnd])
+        self.content = Data(packetData[payloadStart..<payloadEnd])
     }
-    
-    public init(length: UInt16, contents: Data) {
-        self.magic = Constants.rppairingMagic
+
+    package init(length: UInt16, content: Data) {
+        self.magic = RSDConstants.cdTunnelMagic
         self.length = length
-        self.contents = contents
+        self.content = content
     }
 }

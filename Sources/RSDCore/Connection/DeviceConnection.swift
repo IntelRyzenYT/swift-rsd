@@ -1,7 +1,10 @@
 import Foundation
 import Network
-import Synchronization
 import CryptoKit
+
+import RSDCDTunnel
+import Sock
+import RSDShared
 
 public struct RPPairingFile: Codable, Sendable {
     var privateKey: Data
@@ -32,8 +35,8 @@ public actor DeviceConnection: Sendable {
         case ipAndPort(String, UInt16)
 
         public static let normal = Self.ipAndPort(
-            Constants.localDevVPNHost,
-            Constants.defaultRemotePairingPort
+            RSDConstants.localDevVPNHost,
+            RSDConstants.defaultRemotePairingPort
         )
 
         var host: String {
@@ -113,5 +116,9 @@ public actor DeviceConnection: Sendable {
         }
         
         return try await body(unwrapped)
+    }
+    
+    internal func getTransport() -> RPPairingTransport {
+        return self.transport
     }
 }

@@ -1,20 +1,23 @@
+
 import Foundation
 import Network
 import Mutex
 import CryptoKit
 
+import RSDShared
+
 internal actor RPPairingTransport {
     private var connection: NWConnection?
     private var connectTask: Task<Void, Error>?
     private let configuration: DeviceConnection.DeviceConnectionConfiguration
-    private let queue = DispatchQueue(label: "com.kurishu.swift-rsd.transport")
+    private let queue = DispatchQueue(label: "com.intelryzen.swift-rsd.transport")
 
     internal var sequenceNumber: UInt64 = 0
-    
+
     init(configuration: DeviceConnection.DeviceConnectionConfiguration) {
         self.configuration = configuration
     }
-    
+
     // connections
 
     func ensureConnected() async throws {
@@ -28,18 +31,82 @@ internal actor RPPairingTransport {
             defer { self.connectTask = nil }
             try await self.connectToPeer()
         }
+
         self.connectTask = task
         try await task.value
     }
 
-    // Sending data
+    // raw
 
-    /// Sends data and puts it in an envelope automatically
+    /// sends raw bytes without applying any protocol framing.
+    func sendRaw(_ data: Data) async throws {
+        try await ensureConnected()
+        guard let connection else { throw POSIXError(.ENOTCONN) }
+
+        try await withCheckedThrowingContinuation {
+            (continuation: CheckedContinuation<Void, Error>) in
+
+            connection.send(
+                content: data,
+                completion: .contentProcessed { error in
+                    if let error {
+                        continuation.resume(throwing: error)
+                    } else {
+                        continuation.resume()
+                    }
+                }
+            )
+        }
+    }
+
+    /// receives up to maximumLength raw bytes
+    func receiveRaw(maximumLength: Int = 65536) async throws -> Data {
+        try await ensureConnected()
+        guard let connection else { throw POSIXError(.ENOTCONN) }
+
+        return try await withCheckedThrowingContinuation {
+            (continuation: CheckedContinuation<Data, Error>) in
+
+            connection.receive(
+                minimumIncompleteLength: 1,
+                maximumLength: maximumLength
+            ) { data, _, isComplete, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else if let data, !data.isEmpty {
+                    continuation.resume(returning: data)
+                } else if isComplete {
+                    continuation.resume(throwing: POSIXError(.ECONNRESET))
+                } else {
+                    continuation.resume(throwing: POSIXError(.EIO))
+                }
+            }
+        }
+    }
+
+    /// receives exactly the requested number of bytes
+    func receiveRawExact(length: Int) async throws -> Data {
+        var result = Data()
+        result.reserveCapacity(length)
+
+        while result.count < length {
+            let remaining = length - result.count
+            let chunk = try await receiveRaw(maximumLength: remaining)
+            result.append(chunk)
+        }
+
+        return result
+    }
+
+    // rppairing
+
+    /// sends data and puts it in an envelope automatically
     func send(_ data: Data) async throws {
         let envelope = try Envelope<JSONValue>.createPlainJSON(
             content: data,
             sequenceNumber: sequenceNumber
         )
+
         try await sendJSON(envelope)
     }
 
@@ -48,6 +115,7 @@ internal actor RPPairingTransport {
             request: request,
             sequenceNumber: sequenceNumber
         )
+
         try await sendJSON(envelope)
     }
 
@@ -56,6 +124,7 @@ internal actor RPPairingTransport {
             ciphertext: ciphertext,
             sequenceNumber: sequenceNumber
         )
+
         try await sendJSON(envelope)
     }
 
@@ -63,15 +132,15 @@ internal actor RPPairingTransport {
         guard json.count <= Int(UInt16.max) else {
             throw RSDError.invalidState("RPPairing payload exceeds frame limit")
         }
+
         try await sendPacket(
             RPPairingPacket(length: UInt16(json.count), contents: json)
         )
     }
 
-    // Sends a packet over the connection
+    /// sends an RPPairing packet.
     func sendPacket(_ packet: RPPairingPacket) async throws {
         try await ensureConnected()
-        guard let connection else { throw POSIXError(.ENOTCONN) }
 
         guard packet.contents.count == Int(packet.length) else {
             throw RSDError.invalidState(
@@ -79,67 +148,61 @@ internal actor RPPairingTransport {
             )
         }
 
-        let frame = packet.serialize()
-
-        try await withCheckedThrowingContinuation {
-            (continuation: CheckedContinuation<Void, Error>) in
-            connection.send(
-                content: frame,
-                completion: .contentProcessed { error in
-                    if let error {
-                        continuation.resume(throwing: error)
-                    } else {
-                        continuation.resume()
-                    }
-                })
-        }
+        try await sendRaw(packet.serialize())
         sequenceNumber += 1
     }
 
-    // Reciving data
-
-    /// Receives an RPPairingPacket
+    /// receives an RPPairing packet.
     func receivePacket() async throws -> RPPairingPacket {
-        let header = try await receiveExact(length: Constants.rppairingPacketHeaderMaxLength)
+        let header = try await receiveRawExact(
+            length: RSDConstants.rppairingPacketHeaderMaxLength
+        )
+
         let length = try RPPairingPacket.lengthFromHeader(header: header)
 
-        let contents = try await receiveExact(length: Int(length))
+        let contents = try await receiveRawExact(length: Int(length))
 
         return RPPairingPacket(length: length, contents: contents)
     }
 
     func receivePlainContent() async throws -> Data {
         let packet = try await receivePacket()
-        return try Envelope<JSONValue>.decodePlainContent(fromJSON: packet.contents)
+
+        return try Envelope<JSONValue>.decodePlainContent(
+            fromJSON: packet.contents
+        )
     }
-    
-    // Disconnect
+
+    // MARK: - Disconnect
+
     func disconnect() async throws {
         connectTask?.cancel()
         connectTask = nil
+
         connection?.cancel()
         connection = nil
     }
-    
-    // Pair-Verify
-    
+
+    // MARK: - Pair-Verify
+
     func performPairVerify(pairingFile: RPPairingFile) async throws -> SymmetricKey {
-        return try await PairVerify.performPairVerify(
+        try await PairVerify.performPairVerify(
             pairingFile: pairingFile,
             onSendHostOptions: { try await self.send($0) },
             onSendPairingData: { try await self.send($0) },
             onReceive: { try await self.receivePlainContent() }
         )
     }
-    
-    // Private func
-    
+
+    // MARK: - Private Connection Setup
+
     private func openTCP(to endpoint: NWEndpoint) async throws {
         let connection = NWConnection(to: endpoint, using: .tcp)
         self.connection = connection
 
         try await withCheckedThrowingContinuation { continuation in
             let resumed = Mutex(false)
+
             connection.stateUpdateHandler = { state in
                 let result: Result<Void, Error>? =
                     switch state {
@@ -165,7 +228,7 @@ internal actor RPPairingTransport {
                     continuation.resume(with: result)
                 }
             }
-            
+
             connection.start(queue: self.queue)
         }
     }
@@ -174,44 +237,18 @@ internal actor RPPairingTransport {
         guard let port = NWEndpoint.Port(rawValue: configuration.port) else {
             throw RSDError.invalidState("Invalid port: \(configuration.port)")
         }
+
         let endpoint = NWEndpoint.hostPort(
-            host: NWEndpoint.Host(configuration.host), 
+            host: NWEndpoint.Host(configuration.host),
             port: port
         )
+
         do {
             try await openTCP(to: endpoint)
-            return
         } catch {
             connection?.cancel()
             connection = nil
+            throw POSIXError(.ECONNREFUSED)
         }
-        throw POSIXError(.ECONNREFUSED)
-    }
-    
-    private func receiveExact(length: Int) async throws -> Data {
-        guard let connection else { throw POSIXError(.ENOTCONN) }
-        var result = Data()
-        result.reserveCapacity(length)
-
-        while result.count < length {
-            let remaining = length - result.count
-            let chunk: Data = try await withCheckedThrowingContinuation {
-                (continuation: CheckedContinuation<Data, Error>) in
-                connection.receive(minimumIncompleteLength: 1, maximumLength: remaining) {
-                    data, _, isComplete, error in
-                    if let error {
-                        continuation.resume(throwing: error)
-                    } else if let data, !data.isEmpty {
-                        continuation.resume(returning: data)
-                    } else if isComplete {
-                        continuation.resume(throwing: POSIXError(.ECONNRESET))
-                    } else {
-                        continuation.resume(throwing: POSIXError(.EIO))
-                    }
-                }
-            }
-            result.append(chunk)
-        }
-        return result
     }
 }

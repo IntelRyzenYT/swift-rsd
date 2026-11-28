@@ -1,5 +1,5 @@
 {
-  "originHash" : "b63f18d7074aa5fd06e4015e3191b497fcd372f2d7547d87d91268a9f7c33091",
+  "originHash" : "9e063e0fa8d2c1874abd97b9090da85f1896b9706048fcf97f35310f5135c00d",
   "pins" : [
     {
       "identity" : "mutexbackport",
@@ -8,6 +8,15 @@
       "state" : {
         "branch" : "main",
         "revision" : "23fe084c12a460911b558d52a45f56b0874a72c0"
+      }
+    },
+    {
+      "identity" : "swift-sock",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/IntelRyzenYT/swift-sock",
+      "state" : {
+        "branch" : "main",
+        "revision" : "b1b16052248d2dd8384a74cda2dbc2b933fe39ac"
       }
     }
   ],

@@ -3,6 +3,8 @@ import CryptoKit
 import Mutex
 import Network
 
+import RSDShared
+
 final class RPPairingCryptoSession: Sendable {
     private let clientKey: SymmetricKey
     private let serverKey: SymmetricKey
@@ -11,13 +13,13 @@ final class RPPairingCryptoSession: Sendable {
     init(encryptionKey: SymmetricKey) {
         self.clientKey = HKDF<SHA512>.deriveKey(
             inputKeyMaterial: encryptionKey,
-            info: Constants.clientKeySharedInfo,
+            info: RSDConstants.clientKeySharedInfo,
             outputByteCount: 32
         )
         
         self.serverKey = HKDF<SHA512>.deriveKey(
             inputKeyMaterial: encryptionKey,
-            info: Constants.serverKeySharedInfo,
+            info: RSDConstants.serverKeySharedInfo,
             outputByteCount: 32
         )
         
