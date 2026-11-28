@@ -1,6 +1,6 @@
 # SwiftRSD
 
-RSD/RemotePairing service made in pure swift for... some projects we're working on...
+RSD/RemotePairing service made in pure swift for... some projects I'm working on...
 
 ### Roadmap
 *outdated, refer to [#1](https://github.com/KurishuTeam/swift-rsd/issues/1)*
