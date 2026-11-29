@@ -2,6 +2,7 @@ import Foundation
 import Network
 import CryptoKit
 import TLV
+import RSDShared
 
 enum PairVerify {
     static func performPairVerify(
@@ -59,7 +60,7 @@ enum PairVerify {
             TLV8Item(type: .signature, value: signature)
         ])
 
-        let nonce = try ChaChaPoly.Nonce(data: Constants.pvMsg03Nonce)
+        let nonce = try ChaChaPoly.Nonce(data: RSDConstants.pvMsg03Nonce)
         let sealedBox = try ChaChaPoly.seal(
             innerTLV8,
             using: pairVerifyEncryptionKey,

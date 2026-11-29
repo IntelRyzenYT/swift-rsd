@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import RSDShared
 
 enum HostOptionsRequest: Codable, Sendable {
     case request(Handshake)
@@ -13,7 +14,7 @@ enum HostOptionsRequest: Codable, Sendable {
 
             init() {
                 self.hostOptions = HostOptions()
-                self.wireProtocolVersion = Constants.wireProtocolVersion
+                self.wireProtocolVersion = RSDConstants.wireProtocolVersion
             }
             
             struct HostOptions: Codable, Sendable {

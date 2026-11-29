@@ -17,7 +17,7 @@ enum CreateListenerRequest: Codable, Sendable {
     }
     
     static func createJSON(key: Data) throws -> Data {
-        var encoder = JSONEncoder()
+        let encoder = JSONEncoder()
         encoder.dataEncodingStrategy = .base64
         
         return try encoder.encode(create(key: key))

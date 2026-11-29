@@ -11,12 +11,12 @@ let package = Package(
     products: [
         .library(
             name: "RSD",
-            targets: ["RSDCore", "RSDCDTunnel"]
+            targets: ["RSDCore", "RSDCDTunnel", "RSDRemoteXPC"]
         )
     ],
     dependencies: [
-      .package(url: "https://github.com/KurishuTeam/MutexBackport", branch: "main"),
-      .package(url: "https://github.com/IntelRyzenYT/swift-sock", branch: "main"),
+        .package(url: "https://github.com/KurishuTeam/MutexBackport", branch: "main"),
+        .package(url: "https://github.com/IntelRyzenYT/swift-sock", branch: "main"),
     ],
     targets: [
         .target(
@@ -30,7 +30,7 @@ let package = Package(
             ],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency")
-            ],
+            ]
         ),
         .target(
             name: "RSDCDTunnel",
@@ -45,7 +45,7 @@ let package = Package(
             ]
         ),
         .target(
-            name: "RSDShared",
+            name: "RSDShared"
         ),
         .target(
             name: "RSDRemoteXPC",
@@ -56,7 +56,12 @@ let package = Package(
         ),
         .target(
             name: "TLV"
+        ),
+        .testTarget(
+            name: "RSDRemoteXPCTests",
+            dependencies: [
+                "RSDRemoteXPC"
+            ]
         )
-
     ]
 )

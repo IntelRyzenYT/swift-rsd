@@ -8,8 +8,10 @@ func binaryString(_ string: String) -> Data {
 package final class RSDConstants: @unchecked Sendable {
     package static let rppairingMagic = binaryString("RPPairing")
     package static let cdTunnelMagic = binaryString("CDTunnel")
-    package static let xpcMessageMagic = 0x29B0_0B92
-    package static let xpcObjectMagic = 0x4213_3742
+    
+    package static let xpcMessageMagic: UInt32 = 0x29B00B92
+    package static let xpcObjectMagic: UInt32 = 0x42133742
+    package static let xpcProtocolVersion: UInt32 = 0x00000005
 
     package static let serverKeySharedInfo = binaryString("ServerEncrypt-main")
     package static let clientKeySharedInfo = binaryString("ClientEncrypt-main")
