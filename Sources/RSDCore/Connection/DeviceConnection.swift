@@ -3,6 +3,7 @@ import Network
 import CryptoKit
 
 import RSDCDTunnel
+import RSDRemoteXPC
 import Sock
 import RSDShared
 
@@ -103,6 +104,25 @@ public actor DeviceConnection: Sendable {
     /// disconnect from the device
     public func disconnect() async throws {
         try await transport.disconnect()
+    }
+
+    /// get all services from it
+    public func getServices() async throws -> [String: Any]? {
+        guard let socket = try await connectToRSD() else { return nil }
+        guard let handshakeUUID = UUID(uuidString: pairingFile.identifier) else {
+            throw RSDError.invalidState("The pairing file identifier is not a valid UUID")
+        }
+        let remoteXPC = RemoteXPC(socket: socket, handshakeUUID: handshakeUUID)
+
+        try await remoteXPC.start()
+
+        let rsdServices = try await remoteXPC.performRSDHandshake()
+
+        guard case let .dictionary(dict) = rsdServices else {
+            return nil
+        }
+
+        return dict
     }
 
     // internal stuff for extension

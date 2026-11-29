@@ -26,7 +26,8 @@ let package = Package(
                 .product(name: "Mutex", package: "MutexBackport"),
                 .product(name: "Sock", package: "swift-sock"),
                 "RSDShared",
-                "RSDCDTunnel"
+                "RSDCDTunnel",
+                "RSDRemoteXPC"
             ],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency")

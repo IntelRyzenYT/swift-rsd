@@ -8,10 +8,9 @@ extension DeviceConnection {
         guard let encryptionKey else { throw RSDError.invalidState("encryptionKey was nil")}
         
         let listenerRequest = try CreateListenerRequest.createJSON(key: encryptionKey.withUnsafeBytes({ Data($0) }) )
-        try await getTransport().sendRaw(listenerRequest)
-        
-        let receivedPacket = try await getTransport().receiveRaw()
-        let port = try JSONDecoder().decode(CreateListenerResponse.self, from: receivedPacket).createListener.port
+        let receivedResponse = try await sendEncryptedRequest(listenerRequest)
+        let responseData = Data(receivedResponse.utf8)
+        let port = try JSONDecoder().decode(CreateListenerResponse.self, from: responseData).createListener.port
         
         let cdtunnel = CDTunnelTransport(psk: encryptionKey, listenerIP: RSDConstants.localDevVPNHost, listenerPort: port)
         try await cdtunnel.start()
@@ -28,6 +27,7 @@ extension DeviceConnection {
         }
         
         let stack = SockStack(adapter: cdtunnel)
+        await stack.start()
         return try await stack.connect(
             localIP: localIP,
             localPort: localPort,

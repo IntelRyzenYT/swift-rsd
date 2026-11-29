@@ -15,9 +15,15 @@ package struct RemoteXPCCodec {
         case array = 0x0000E000
         case dictionary = 0x0000F000
     }
-    
-    package static func encodeMessage(_ value: RemoteXPCValue?, flags: RemoteXPCFlags = [.alwaysSet], messageID: UInt64) -> Data {
-        let body = value.flatMap { encodeObjectRoot($0) } ?? Data()
+
+    private static let wrapperHeaderLength = 24
+
+    package static func encodeMessage(
+        _ value: RemoteXPCValue?,
+        flags: RemoteXPCFlags = [.alwaysSet],
+        messageID: UInt64
+    ) -> Data {
+        let body = value.map(encodeObjectRoot) ?? Data()
         var frame = Data()
         frame.appendLE(RSDConstants.xpcMessageMagic)
         frame.appendLE(flags.rawValue)
@@ -26,165 +32,280 @@ package struct RemoteXPCCodec {
         frame.append(body)
         return frame
     }
-    
+
     package static func encodeObjectRoot(_ value: RemoteXPCValue) -> Data {
-        var ret = Data()
-        ret.appendLE(RSDConstants.xpcObjectMagic)
-        ret.appendLE(RSDConstants.xpcProtocolVersion)
-        encodeValue(value, into: &ret)
-        return ret
+        var data = Data()
+        data.appendLE(RSDConstants.xpcObjectMagic)
+        data.appendLE(RSDConstants.xpcProtocolVersion)
+        encodeValue(value, into: &data)
+        return data
     }
-    
-    private static func encodeValue(_ value: RemoteXPCValue, into ret: inout Data) {
+
+    private static func encodeValue(_ value: RemoteXPCValue, into data: inout Data) {
         switch value {
         case .null:
-            ret.appendLE(XPCObjectType.null.rawValue)
-        case .bool(let bool):
-            ret.appendLE(XPCObjectType.bool.rawValue)
-            ret.appendLE(UInt32(bool ? 1 : 0))
-        case .int64(let num):
-            ret.appendLE(XPCObjectType.int64.rawValue)
-            ret.appendLE(num)
-        case .uint64(let num):
-            ret.appendLE(XPCObjectType.uint64.rawValue)
-            ret.appendLE(num)
-        case .double(let num):
-            ret.appendLE(XPCObjectType.double.rawValue)
-            ret.appendLE(num.bitPattern)
-        case .date(let date):
-            ret.appendLE(XPCObjectType.date.rawValue)
-            let nanos = Int64(date.timeIntervalSince1970 * 1_000_000_000)
-            ret.appendLE(nanos)
-        case .data(let data):
-            ret.appendLE(XPCObjectType.data.rawValue)
-            ret.appendLE(UInt32(data.count))
-            ret.append(data)
-            ret.padTo4Bytes()
-        case .string(let str):
-            ret.appendLE(XPCObjectType.string.rawValue)
-            var utf8 = Data(str.utf8)
-            utf8.append(0x0)
-            ret.appendLE(UInt32(utf8.count))
-            ret.append(utf8)
-            ret.padTo4Bytes()
-        case .uuid(let uuid):
-            ret.appendLE(XPCObjectType.uuid.rawValue)
-            withUnsafeBytes(of: uuid) { ret.append(contentsOf: $0) }
-        case .array(let items):
-            ret.appendLE(XPCObjectType.array.rawValue)
-            ret.appendLE(UInt32(items.count))
-            for item in items {
-                encodeValue(item, into: &ret)
+            data.appendLE(XPCObjectType.null.rawValue)
+
+        case .bool(let value):
+            data.appendLE(XPCObjectType.bool.rawValue)
+            data.appendLE(UInt32(value ? 1 : 0))
+
+        case .int64(let value):
+            data.appendLE(XPCObjectType.int64.rawValue)
+            data.appendLE(value)
+
+        case .uint64(let value):
+            data.appendLE(XPCObjectType.uint64.rawValue)
+            data.appendLE(value)
+
+        case .double(let value):
+            data.appendLE(XPCObjectType.double.rawValue)
+            data.appendLE(value.bitPattern)
+
+        case .date(let value):
+            data.appendLE(XPCObjectType.date.rawValue)
+            let nanoseconds = Int64(value.timeIntervalSince1970 * 1_000_000_000)
+            data.appendLE(nanoseconds)
+
+        case .data(let value):
+            data.appendLE(XPCObjectType.data.rawValue)
+            data.appendLE(UInt32(value.count))
+            data.append(value)
+            data.padTo4Bytes()
+
+        case .string(let value):
+            data.appendLE(XPCObjectType.string.rawValue)
+            var utf8 = Data(value.utf8)
+            utf8.append(0)
+            data.appendLE(UInt32(utf8.count))
+            data.append(utf8)
+            data.padTo4Bytes()
+
+        case .uuid(let value):
+            data.appendLE(XPCObjectType.uuid.rawValue)
+            withUnsafeBytes(of: value) { data.append(contentsOf: $0) }
+
+        case .array(let values):
+            var contents = Data()
+            contents.appendLE(UInt32(values.count))
+            for value in values {
+                encodeValue(value, into: &contents)
             }
-        case .dictionary(let dict):
-            ret.appendLE(XPCObjectType.dictionary.rawValue)
-            ret.appendLE(UInt32(dict.count))
-            for (key, val) in dict {
+            data.appendLE(XPCObjectType.array.rawValue)
+            data.appendLE(UInt32(contents.count))
+            data.append(contents)
+
+        case .dictionary(let values):
+            var contents = Data()
+            contents.appendLE(UInt32(values.count))
+            for (key, value) in values {
                 var keyBytes = Data(key.utf8)
-                keyBytes.append(0x00)
-                ret.append(keyBytes)
-                ret.padTo4Bytes()
-                encodeValue(val, into: &ret)
+                keyBytes.append(0)
+                contents.append(keyBytes)
+                contents.padTo4Bytes()
+                encodeValue(value, into: &contents)
             }
+            data.appendLE(XPCObjectType.dictionary.rawValue)
+            data.appendLE(UInt32(contents.count))
+            data.append(contents)
         }
     }
-    
-    package static func decodeMessage(_ data: Data) throws -> (flags: RemoteXPCFlags, messageID: UInt64, body: RemoteXPCValue?) {
+
+    package static func decodeMessage(
+        _ data: Data
+    ) throws -> (flags: RemoteXPCFlags, messageID: UInt64, body: RemoteXPCValue?) {
         var cursor = 0
-        let msgMagic: UInt32 = try data.readLE(at: &cursor)
-        guard msgMagic == RSDConstants.xpcMessageMagic else {
-            throw NSError(domain: "com.intelryzen.rsd", code: 1)
+        let magic: UInt32 = try data.readLE(at: &cursor)
+        guard magic == RSDConstants.xpcMessageMagic else {
+            throw invalidMessage()
         }
         let rawFlags: UInt32 = try data.readLE(at: &cursor)
-        let bodyLen: UInt64 = try data.readLE(at: &cursor)
+        let bodyLength: UInt64 = try data.readLE(at: &cursor)
         let messageID: UInt64 = try data.readLE(at: &cursor)
-
-        guard cursor + Int(bodyLen) <= data.count else {
-            throw NSError(domain: "com.intelryzen.rsd", code: 1)
+        guard bodyLength <= UInt64(data.count - cursor) else {
+            throw invalidMessage()
         }
-        if bodyLen == 0 {
+
+        guard bodyLength > 0 else {
             return (RemoteXPCFlags(rawValue: rawFlags), messageID, nil)
         }
-        let bodySlice = data.subdata(in: cursor..<(cursor + Int(bodyLen)))
-        let decoded = try decodeObjectRoot(bodySlice)
-        return (RemoteXPCFlags(rawValue: rawFlags), messageID, decoded)
+
+        let body = data.subdata(in: cursor..<(cursor + Int(bodyLength)))
+        return (
+            RemoteXPCFlags(rawValue: rawFlags),
+            messageID,
+            try decodeObjectRoot(body)
+        )
     }
-    
+
+    package static func decodeMessages(
+        from data: inout Data
+    ) throws -> [(flags: RemoteXPCFlags, messageID: UInt64, body: RemoteXPCValue?)] {
+        var messages: [(flags: RemoteXPCFlags, messageID: UInt64, body: RemoteXPCValue?)] = []
+        while let length = try messageLength(in: data), data.count >= length {
+            messages.append(try decodeMessage(Data(data.prefix(length))))
+            data = Data(data.dropFirst(length))
+        }
+        return messages
+    }
+
+    private static func messageLength(in data: Data) throws -> Int? {
+        guard data.count >= wrapperHeaderLength else { return nil }
+
+        var cursor = 0
+        let magic: UInt32 = try data.readLE(at: &cursor)
+        guard magic == RSDConstants.xpcMessageMagic else {
+            throw invalidMessage()
+        }
+        _ = try data.readLE(at: &cursor) as UInt32
+        let bodyLength: UInt64 = try data.readLE(at: &cursor)
+        guard bodyLength <= UInt64(Int.max - wrapperHeaderLength) else {
+            throw invalidMessage()
+        }
+        return wrapperHeaderLength + Int(bodyLength)
+    }
+
     package static func decodeObjectRoot(_ data: Data) throws -> RemoteXPCValue {
         var cursor = 0
-        let objMagic: UInt32 = try data.readLE(at: &cursor)
-        guard objMagic == RSDConstants.xpcObjectMagic else {
-            throw NSError(domain: "com.intelryzen.rsd", code: 1)
+        let magic: UInt32 = try data.readLE(at: &cursor)
+        guard magic == RSDConstants.xpcObjectMagic else {
+            throw invalidMessage()
         }
         let version: UInt32 = try data.readLE(at: &cursor)
         guard version == RSDConstants.xpcProtocolVersion else {
-            throw NSError(domain: "com.intelryzen.rsd", code: 1)
+            throw invalidMessage()
         }
-        return try decodeValue(from: data, cursor: &cursor)
+        return try decodeValue(from: data, cursor: &cursor, limit: data.count)
     }
-    
-    private static func decodeValue(from data: Data, cursor: inout Int) throws -> RemoteXPCValue {
-        let rawType: UInt32 = try data.readLE(at: &cursor)
+
+    private static func decodeValue(
+        from data: Data,
+        cursor: inout Int,
+        limit: Int
+    ) throws -> RemoteXPCValue {
+        let rawType: UInt32 = try readLE(from: data, cursor: &cursor, limit: limit)
         guard let type = XPCObjectType(rawValue: rawType) else {
-            throw NSError(domain: "com.intelryzen.rsd", code: 1)
+            throw invalidMessage()
         }
-        print(type)
-        
+
         switch type {
         case .null:
             return .null
+
         case .bool:
-            let value: UInt32 = try data.readLE(at: &cursor)
-            return .bool(value == 1)
+            let value: UInt32 = try readLE(from: data, cursor: &cursor, limit: limit)
+            return .bool(value & 0xFF != 0)
+
         case .int64:
-            return .int64(try data.readLE(at: &cursor))
+            return .int64(try readLE(from: data, cursor: &cursor, limit: limit))
+
         case .uint64:
-            return .uint64(try data.readLE(at: &cursor))
+            return .uint64(try readLE(from: data, cursor: &cursor, limit: limit))
+
         case .double:
-            let bits: UInt64 = try data.readLE(at: &cursor)
+            let bits: UInt64 = try readLE(from: data, cursor: &cursor, limit: limit)
             return .double(Double(bitPattern: bits))
+
         case .date:
-            let nanos: Int64 = try data.readLE(at: &cursor)
-            return .date(Date(timeIntervalSince1970: Double(nanos) / 1_000_000_000))
+            let nanoseconds: Int64 = try readLE(from: data, cursor: &cursor, limit: limit)
+            return .date(Date(timeIntervalSince1970: Double(nanoseconds) / 1_000_000_000))
+
         case .data:
-            let len = Int(try data.readLE(at: &cursor) as UInt32)
-            let bytes = try data.readBytes(count: len, at: &cursor)
-            cursor = (cursor + 3) & ~3
+            let length = Int(try readLE(from: data, cursor: &cursor, limit: limit) as UInt32)
+            let bytes = try readBytes(length, from: data, cursor: &cursor, limit: limit)
+            cursor = alignedCursor(cursor)
+            guard cursor <= limit else { throw invalidMessage() }
             return .data(bytes)
+
         case .string:
-            let len = Int(try data.readLE(at: &cursor) as UInt32)
-            let rawBytes = try data.readBytes(count: len, at: &cursor)
-            cursor = (cursor + 3) & ~3
-            let trimmed = rawBytes.last == 0 ? rawBytes.dropLast() : rawBytes[...]
-            guard let str = String(data: Data(trimmed), encoding: .utf8) else {
-                throw NSError(domain: "com.intelryzen.rsd", code: 1)
+            let length = Int(try readLE(from: data, cursor: &cursor, limit: limit) as UInt32)
+            let bytes = try readBytes(length, from: data, cursor: &cursor, limit: limit)
+            cursor = alignedCursor(cursor)
+            guard cursor <= limit else { throw invalidMessage() }
+            let stringBytes = bytes.last == 0 ? bytes.dropLast() : bytes[...]
+            guard let value = String(data: Data(stringBytes), encoding: .utf8) else {
+                throw invalidMessage()
             }
-            return .string(str)
+            return .string(value)
+
         case .uuid:
-            let bytes = try data.readBytes(count: MemoryLayout<uuid_t>.size, at: &cursor)
-            let uuid = bytes.withUnsafeBytes { UUID(uuid: $0.load(as: uuid_t.self)) }
+            let bytes = try readBytes(MemoryLayout<uuid_t>.size, from: data, cursor: &cursor, limit: limit)
+            let uuid = bytes.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
             return .uuid(uuid)
+
         case .array:
-            let len = Int(try data.readLE(at: &cursor) as UInt32)
-            var items: [RemoteXPCValue] = []
-            items.reserveCapacity(len)
-            
-            for _ in 0..<len {
-                items.append(try decodeValue(from: data, cursor: &cursor))
+            let contentLength = Int(try readLE(from: data, cursor: &cursor, limit: limit) as UInt32)
+            let contentEnd = try contentEnd(for: contentLength, cursor: cursor, limit: limit)
+            let count = Int(try readLE(from: data, cursor: &cursor, limit: contentEnd) as UInt32)
+            var values: [RemoteXPCValue] = []
+            values.reserveCapacity(count)
+            for _ in 0..<count {
+                values.append(try decodeValue(from: data, cursor: &cursor, limit: contentEnd))
             }
-            return .array(items)
+            guard cursor == contentEnd else { throw invalidMessage() }
+            return .array(values)
+
         case .dictionary:
-            let len = Int(try data.readLE(at: &cursor) as UInt32)
-            var dict: [String:RemoteXPCValue] = [:]
-            dict.reserveCapacity(len)
-            
-            for _ in 0..<len {
-                let key = try data.readNullTerminatedString(at: &cursor)
-                cursor = (cursor + 3) & ~3
-                dict[key] = try decodeValue(from: data, cursor: &cursor)
+            let contentLength = Int(try readLE(from: data, cursor: &cursor, limit: limit) as UInt32)
+            let contentEnd = try contentEnd(for: contentLength, cursor: cursor, limit: limit)
+            let count = Int(try readLE(from: data, cursor: &cursor, limit: contentEnd) as UInt32)
+            var values: [String: RemoteXPCValue] = [:]
+            values.reserveCapacity(count)
+
+            for _ in 0..<count {
+                guard cursor < contentEnd,
+                      let terminator = data[cursor..<contentEnd].firstIndex(of: 0) else {
+                    throw invalidMessage()
+                }
+                let keyData = data.subdata(in: cursor..<terminator)
+                guard let key = String(data: keyData, encoding: .utf8) else {
+                    throw invalidMessage()
+                }
+                cursor = alignedCursor(terminator + 1)
+                guard cursor <= contentEnd else { throw invalidMessage() }
+                values[key] = try decodeValue(from: data, cursor: &cursor, limit: contentEnd)
             }
-            
-            return .dictionary(dict)
+            guard cursor == contentEnd else { throw invalidMessage() }
+            return .dictionary(values)
         }
+    }
+
+    private static func readLE<T: FixedWidthInteger>(
+        from data: Data,
+        cursor: inout Int,
+        limit: Int
+    ) throws -> T {
+        let length = MemoryLayout<T>.size
+        guard cursor <= limit, length <= limit - cursor else {
+            throw invalidMessage()
+        }
+        return try data.readLE(at: &cursor)
+    }
+
+    private static func readBytes(
+        _ length: Int,
+        from data: Data,
+        cursor: inout Int,
+        limit: Int
+    ) throws -> Data {
+        guard length >= 0, cursor <= limit, length <= limit - cursor else {
+            throw invalidMessage()
+        }
+        return try data.readBytes(count: length, at: &cursor)
+    }
+
+    private static func contentEnd(for length: Int, cursor: Int, limit: Int) throws -> Int {
+        guard length >= 0, cursor <= limit, length <= limit - cursor else {
+            throw invalidMessage()
+        }
+        return cursor + length
+    }
+
+    private static func alignedCursor(_ cursor: Int) -> Int {
+        (cursor + 3) & ~3
+    }
+
+    private static func invalidMessage() -> NSError {
+        NSError(domain: "com.intelryzen.rsd", code: 1)
     }
 }

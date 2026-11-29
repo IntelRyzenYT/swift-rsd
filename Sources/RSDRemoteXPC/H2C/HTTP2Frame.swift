@@ -1,5 +1,9 @@
 import Foundation
 
+enum HTTP2FrameError: Error {
+    case unknownType(UInt8)
+}
+
 struct HTTP2Frame {
     enum FrameType: UInt8 {
         case data = 0x0
@@ -46,7 +50,7 @@ struct HTTP2Frame {
     }
     
     
-    static func deserialize(from data: Data) -> (frame: HTTP2Frame, bytesConsumed: Int)? {
+    static func deserialize(from data: Data) throws -> (frame: HTTP2Frame, bytesConsumed: Int)? {
         guard data.count >= 9 else { return nil }
         
         let start = data.startIndex
@@ -56,7 +60,7 @@ struct HTTP2Frame {
         guard data.count >= totalSize else { return nil }
         
         guard let type = FrameType(rawValue: data[start + 3]) else {
-            return nil
+            throw HTTP2FrameError.unknownType(data[start + 3])
         }
         
         let flags = Flags(rawValue: data[start + 4])
@@ -73,11 +77,24 @@ struct HTTP2Frame {
     }
     
     static func settings(ack: Bool = false) -> HTTP2Frame {
-        HTTP2Frame(
+        var payload = Data()
+        if !ack {
+            var maxConcurrentStreamsID = UInt16(3).bigEndian
+            withUnsafeBytes(of: &maxConcurrentStreamsID) { payload.append(contentsOf: $0) }
+            var maxConcurrentStreams = UInt32(100).bigEndian
+            withUnsafeBytes(of: &maxConcurrentStreams) { payload.append(contentsOf: $0) }
+
+            var initialWindowSizeID = UInt16(4).bigEndian
+            withUnsafeBytes(of: &initialWindowSizeID) { payload.append(contentsOf: $0) }
+            var initialWindowSize = UInt32(1_048_576).bigEndian
+            withUnsafeBytes(of: &initialWindowSize) { payload.append(contentsOf: $0) }
+        }
+
+        return HTTP2Frame(
             type: .settings,
             flags: ack ? .endStreamOrAck : [],
             streamID: 0,
-            payload: Data()
+            payload: payload
         )
     }
     
@@ -89,12 +106,11 @@ struct HTTP2Frame {
     }
     
     static func remoteXPCHeaders(streamID: UInt32) -> HTTP2Frame {
-        let staticHPACK = Data([0x83, 0x86, 0x84])
         return HTTP2Frame(
             type: .headers,
             flags: .endHeaders,
             streamID: streamID,
-            payload: staticHPACK
+            payload: Data()
         )
     }
     
