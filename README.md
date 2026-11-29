@@ -3,13 +3,10 @@
 RSD/RemotePairing service made in pure swift for... some projects I'm working on...
 
 > [!NOTE]
-> **This is my first attempt making something like this**
+> **Welcome to the rewrite branch!**
 >
-> I have never made a device communicate with RSD before so for a proof of concept, I have used generative AI in certain parts of the codebase
+> This is where I will be rewriting lots of the current architecture with better swift patterns, and more!
 >
-> **However:**
->
-> A rewrite is coming soon! With absolutely 0% AI boilerplate or "vibe-coded" parts
 
 ### Credits/References
 
