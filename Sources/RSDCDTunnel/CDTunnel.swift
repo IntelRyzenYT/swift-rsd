@@ -5,12 +5,17 @@ import Security
 import Mutex
 import Sock
 import RSDShared
+import RSDRemoteXPC
 
-package struct CDTunnelInfo: Sendable {
-    package let clientAddress: String
-    package let serverAddress: String
-    package let mtu: UInt16
-    package let serverRSDPort: UInt16
+package struct CDTunnelRequests: Sendable {
+    package struct HandshakeRequest: Codable {
+        var type = "clientHandshakeRequest"
+        var mtu = 16000
+        
+        static func create() throws -> Data {
+            return try JSONEncoder().encode(self.init())
+        }
+    }
 }
 
 private enum CDTunnelError: Error {
@@ -19,6 +24,7 @@ private enum CDTunnelError: Error {
     case invalidMTU
     case connectionClosed
     case invalidIPv6Packet
+    case invalidTunnelAddress
     case tunnelNotEstablished
 }
 
@@ -33,303 +39,172 @@ private struct CDTunnelHandshakeResponse: Decodable {
     let serverRSDPort: UInt16
 }
 
-package actor CDTunnelTransport: RawIPTransport {
-    private let connection: NWConnection
-    private let queue = DispatchQueue(
-        label: "com.intelryzen.rsd.cdtunnel.transport"
-    )
+package struct CDTunnelInfo: Sendable {
+    package let clientAddress: String
+    package let serverAddress: String
+    package let mtu: UInt16
+    package let serverRSDPort: UInt16
+}
 
-    public let incomingPackets: AsyncThrowingStream<Data, any Error>
-    private let packetContinuation: AsyncThrowingStream<Data, any Error>.Continuation
+package actor CDTunnel {
+    private let stream: PacketByteStream<CDTunnelPacket>
+    private let stack: SockStack
+    private let handshakeUUID: UUID
 
-    private var isStarted = false
-    private var isTunnelEstablished = false
-    private var isFinished = false
-
-    private var packetBuffer = Data()
-
-    package init(
-        psk: SymmetricKey,
-        identity: Data = Data(),
-        listenerIP: String,
-        listenerPort: UInt16
-    ) {
-        let parameters = makeTLSParameters(
-            psk: psk,
-            identity: identity
-        )
-
-        self.connection = NWConnection(
-            host: NWEndpoint.Host(listenerIP),
-            port: NWEndpoint.Port(rawValue: listenerPort)!,
-            using: parameters
-        )
-
-        var continuation: AsyncThrowingStream<Data, any Error>.Continuation!
-
-        self.incomingPackets = AsyncThrowingStream { cont in
-            continuation = cont
-        }
-
-        self.packetContinuation = continuation
-    }
-
-    package func start() async throws {
-        guard !isStarted else { return }
-        isStarted = true
-
-        try await withCheckedThrowingContinuation {
-            (cont: CheckedContinuation<Void, Error>) in
-
-            let resumed = Mutex(false)
-
-            connection.stateUpdateHandler = { [weak self] state in
-                switch state {
-                case .ready:
-                    let shouldResume = resumed.withLock { state -> Bool in
-                        guard !state else { return false }
-                        state = true
-                        return true
-                    }
-
-                    if shouldResume {
-                        cont.resume()
-                    }
-
-                case .failed(let error):
-                    let shouldResume = resumed.withLock { state -> Bool in
-                        guard !state else { return false }
-                        state = true
-                        return true
-                    }
-
-                    if shouldResume {
-                        cont.resume(throwing: error)
-                    }
-
-                    Task {
-                        await self?.finishStream(with: error)
-                    }
-
-                case .cancelled:
-                    let shouldResume = resumed.withLock { state -> Bool in
-                        guard !state else { return false }
-                        state = true
-                        return true
-                    }
-
-                    if shouldResume {
-                        cont.resume(throwing: CancellationError())
-                    }
-
-                    Task {
-                        await self?.finishStream(with: nil)
-                    }
-
-                default:
-                    break
-                }
-            }
-
-            connection.start(queue: queue)
-        }
-    }
-
-    package func stop() {
-        connection.cancel()
-        finishStream(with: nil)
-    }
-
-    package func establishTunnel(mtu: UInt16) async throws -> CDTunnelInfo {
-        guard isStarted else {
-            throw CDTunnelError.tunnelNotEstablished
-        }
-
-        guard !isTunnelEstablished else {
-            throw CDTunnelError.tunnelNotEstablished
-        }
+    private var tunnelInfo: CDTunnelInfo?
+    
+    private var cdTunnelEstablished: Bool = false
+    
+    private func establishCDTunnel() async throws {
+        guard !cdTunnelEstablished else { return }
         
-        let request: [String: Any] = [
-            "type": "clientHandshakeRequest",
-            "mtu": mtu
-        ]
-
-        let body = try JSONSerialization.data(
-            withJSONObject: request
-        )
+        try await self.stream.sendPlain(try CDTunnelRequests.HandshakeRequest.create())
+        let receivedContents = try await self.stream.receivePacket().content
+        let response = try JSONDecoder().decode(CDTunnelHandshakeResponse.self, from: receivedContents)
         
-        let length = UInt16(body.count)
-
-        let packet = CDTunnelPacket(length: length, content: body).serialize()
-
-        try await sendRaw(packet)
-        
-        let responsePacket = try await cdTunnelPacket()
-
-        let response = try JSONDecoder().decode(
-            CDTunnelHandshakeResponse.self,
-            from: responsePacket.content
-        )
-
-        let info = CDTunnelInfo(
+        self.tunnelInfo = CDTunnelInfo(
             clientAddress: response.clientParameters.address,
             serverAddress: response.serverAddress,
             mtu: response.clientParameters.mtu,
             serverRSDPort: response.serverRSDPort
         )
         
-        isTunnelEstablished = true
-        startReceiveLoop()
-
-        return info
+        cdTunnelEstablished = true
     }
+    
+    package init(
+        deviceIP: String,
+        listenerPort: UInt16,
+        psk: SymmetricKey,
+        identity: Data = Data(),
+        handshakeUUID: UUID,
+        parameters: NWParameters? = nil
+    ) async throws {
+        let queue = DispatchQueue(label: "com.intelryzen.swiftrsd.cdtunnel.transport")
+        let networkParameters = parameters ?? makeTLSParameters(
+            psk: psk,
+            identity: identity
+        )
+        let networkStream = try NetworkByteStream(
+            host: deviceIP,
+            port: listenerPort,
+            parameters: networkParameters,
+            queue: queue
+        )
+        let stream = PacketByteStream<CDTunnelPacket>(wrapping: networkStream)
 
-    public func sendPacket(_ packet: Data) async throws {
-        guard isTunnelEstablished else {
+        self.stream = stream
+        self.stack = SockStack(adapter: stream)
+        self.handshakeUUID = handshakeUUID
+        
+        try await establishCDTunnel()
+    }
+    
+    package func getRSDServices() async throws -> [String: RSDServiceInfo] {
+        guard let tunnelInfo else {
             throw CDTunnelError.tunnelNotEstablished
         }
 
-        try await sendRaw(packet)
-    }
-    
-    private func cdTunnelPacket() async throws -> CDTunnelPacket {
-        let headerLength = RSDConstants.cdTunnelMagic.count + 2
-        let header = try await receiveExactly(headerLength)
-
-        let length = try CDTunnelPacket.lengthFromHeader(
-            header: header
+        let socket = try await connect(
+            localIP: tunnelInfo.clientAddress,
+            localPort: UInt16.random(in: 49152...65535),
+            remoteIP: tunnelInfo.serverAddress,
+            remotePort: tunnelInfo.serverRSDPort
         )
-
-        let body = try await receiveExactly(Int(length))
-
-        return try CDTunnelPacket(from: header + body)
-    }
-
-    private func sendRaw(_ data: Data) async throws {
-        try await withCheckedThrowingContinuation {
-            (cont: CheckedContinuation<Void, Error>) in
-
-            connection.send(
-                content: data,
-                completion: .contentProcessed { error in
-                    if let error {
-                        cont.resume(throwing: error)
-                    } else {
-                        cont.resume()
-                    }
-                }
-            )
+        defer {
+            Task {
+                await socket.close()
+            }
         }
-    }
 
-    private func receiveExactly(_ count: Int) async throws -> Data {
-        var result = Data()
+        let remoteXPC = RemoteXPC(
+            socket: socket,
+            handshakeUUID: handshakeUUID
+        )
+        try await remoteXPC.start()
 
-        while result.count < count {
-            let remaining = count - result.count
+        let response = try await remoteXPC.performRSDHandshake()
+        guard case let .dictionary(responseFields) = response,
+              case let .dictionary(services)? = responseFields["Services"] else {
+            throw CDTunnelError.invalidResponse
+        }
 
-            let (chunk, isComplete): (Data, Bool) =
-                try await withCheckedThrowingContinuation {
-                    (cont: CheckedContinuation<(Data, Bool), Error>) in
-
-                    connection.receive(
-                        minimumIncompleteLength: 1,
-                        maximumLength: remaining
-                    ) { content, _, isComplete, error in
-
-                        if let error {
-                            cont.resume(throwing: error)
-                            return
-                        }
-
-                        cont.resume(
-                            returning: (content ?? Data(), isComplete)
-                        )
-                    }
-                }
-
-            result.append(chunk)
-
-            if isComplete && result.count < count {
-                throw CDTunnelError.connectionClosed
+        var result: [String: RSDServiceInfo] = [:]
+        for (serviceName, value) in services {
+            guard case let .dictionary(service) = value,
+                  let port = Self.servicePort(from: service["Port"]),
+                  case let .dictionary(properties)? = service["Properties"],
+                  case let .bool(usesRemoteXPC)? = properties["UsesRemoteXPC"] else {
+                throw CDTunnelError.invalidResponse
             }
 
-            if chunk.isEmpty && !isComplete {
-                continue
-            }
+            result[serviceName] = RSDServiceInfo(
+                serviceName: serviceName,
+                port: port,
+                usesRemoteXPC: usesRemoteXPC
+            )
         }
 
         return result
     }
-
-    private func startReceiveLoop() {
-        receiveNextChunk()
-    }
-
-    private func receiveNextChunk() {
-        connection.receive(
-            minimumIncompleteLength: 1,
-            maximumLength: 65535
-        ) { [weak self] content, _, isComplete, error in
-
-            guard let self else { return }
-
-            Task {
-                if let content, !content.isEmpty {
-                    await self.processIncomingBytes(content)
-                }
-
-                if let error {
-                    await self.finishStream(with: error)
-                } else if isComplete {
-                    await self.finishStream(with: nil)
-                } else {
-                    await self.receiveNextChunk()
-                }
-            }
+    
+    package func connectToService(info: RSDServiceInfo) async throws -> any ByteStream {
+        guard let tunnelInfo else {
+            throw CDTunnelError.tunnelNotEstablished
         }
+
+        let ephemeralPort = UInt16.random(in: 49152...65535)
+        let socket = try await self.connect(
+            localIP: tunnelInfo.clientAddress,
+            localPort: ephemeralPort,
+            remoteIP: tunnelInfo.serverAddress,
+            remotePort: info.port
+        )
+        return TCPSocketByteStream(socket: socket)
     }
     
-    private func processIncomingBytes(_ data: Data) {
-        packetBuffer.append(data)
-
-        while packetBuffer.count >= 40 {
-            let start = packetBuffer.startIndex
-            
-            let version = packetBuffer[start] >> 4
-
-            guard version == 6 /* ipv6 only */ else {
-                finishStream(with: CDTunnelError.invalidIPv6Packet)
-                return
-            }
-
-            // payload length is bytes 4, 5
-            let payloadLength =
-                (Int(packetBuffer[start + 4]) << 8) |
-                Int(packetBuffer[start + 5])
-
-            let totalLength = 40 + payloadLength
-
-            // wait until get complete packet
-            guard packetBuffer.count >= totalLength else {
-                return
-            }
-
-            let packet = Data(packetBuffer.prefix(totalLength))
-            packetBuffer.removeFirst(totalLength)
-
-            packetContinuation.yield(packet)
+    package func connectToPort(port: UInt16) async throws -> any ByteStream {
+        guard let tunnelInfo else {
+            throw CDTunnelError.tunnelNotEstablished
         }
+
+        let ephemeralPort = UInt16.random(in: 49152...65535)
+        let socket = try await connect(
+            localIP: tunnelInfo.clientAddress,
+            localPort: ephemeralPort,
+            remoteIP: tunnelInfo.serverAddress,
+            remotePort: port
+        )
+        return TCPSocketByteStream(socket: socket)
+    }
+    
+    private func connect(
+        localIP: String,
+        localPort: UInt16,
+        remoteIP: String,
+        remotePort: UInt16
+    ) async throws -> TCPSocket {
+        guard let localAddress = IPv6Address(string: localIP),
+              let remoteAddress = IPv6Address(string: remoteIP) else {
+            throw CDTunnelError.invalidTunnelAddress
+        }
+
+        await stack.start()
+        return try await stack.connect(
+            localIP: localAddress,
+            localPort: localPort,
+            remoteIP: remoteAddress,
+            remotePort: remotePort
+        )
     }
 
-    private func finishStream(with error: Error?) {
-        guard !isFinished else { return }
-        isFinished = true
-
-        if let error {
-            packetContinuation.finish(throwing: error)
-        } else {
-            packetContinuation.finish()
+    private static func servicePort(from value: RemoteXPCValue?) -> UInt16? {
+        guard case let .string(rawPort)? = value,
+              let port = UInt16(rawPort),
+              port != 0 else {
+            return nil
         }
+        return port
     }
 }
+
