@@ -72,6 +72,13 @@ let package = Package(
             dependencies: [
                 "RSDRemoteXPC"
             ]
+        ),
+        .testTarget(
+            name: "RSDCoreTests",
+            dependencies: [
+                "RSDCore",
+                "RSDShared"
+            ]
         )
     ]
 )
