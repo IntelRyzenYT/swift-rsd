@@ -1,0 +1,127 @@
+import Network
+import Foundation
+import Mutex
+
+enum NetworkByteStreamError: LocalizedError {
+    case invalidPort
+    
+    var errorDescription: String? {
+        switch self {
+        case .invalidPort:
+            "The provided port was invalid."
+        }
+    }
+}
+
+package actor NetworkByteStream: ByteStream, Sendable {
+    private let connection: NWConnection
+    private let queue: DispatchQueue
+    private var connectTask: Task<Void, Error>?
+    
+    init(endpoint: NWEndpoint, parameters: NWParameters = .tcp, queue: DispatchQueue) {
+        self.connection = NWConnection(to: endpoint, using: parameters)
+        self.queue = queue
+    }
+    
+    package init(host: String, port: UInt16, parameters: NWParameters = .tcp,  queue: DispatchQueue) throws {
+        guard let port = NWEndpoint.Port(rawValue: port) else {
+            throw NetworkByteStreamError.invalidPort
+        }
+        self.init(endpoint: .hostPort(
+            host: NWEndpoint.Host(host), 
+            port: port
+        ), parameters: parameters, queue: queue)
+    }
+    
+    package func ensureConnected() async throws {
+        if connection.state == .ready { return }
+        
+        if let task = connectTask {
+            return try await task.value
+        }
+        
+        let task = Task {
+            try await withCheckedThrowingContinuation { continuation in
+                let didResume = Mutex(false)
+                
+                connection.stateUpdateHandler = { state in
+                    let shouldContinue = !didResume.withLock({ $0 })
+                    
+                    guard shouldContinue else { return }
+                    
+                    switch state {
+                    case .ready:
+                        didResume.withLock { $0 = true }
+                        continuation.resume()
+                    case .failed(let error):
+                        didResume.withLock { $0 = true }
+                        continuation.resume(throwing: error)
+                    case .cancelled:
+                        didResume.withLock { $0 = true }
+                        continuation.resume(throwing: CancellationError())
+                    default:
+                        break
+                    }
+                }
+                
+                self.connection.start(queue: self.queue)
+            }
+        }
+        self.connectTask = task
+        
+        return try await task.value
+    }
+    
+    package func read(maxLength: Int) async throws -> Data? {
+        try await ensureConnected()
+        
+        return try await withCheckedThrowingContinuation { continuation in
+            connection.receive(minimumIncompleteLength: 1, maximumLength: maxLength) { data, _, isComplete, error in
+                if let data, !data.isEmpty {
+                    continuation.resume(returning: data)
+                    return
+                }
+                
+                if let error {
+                    continuation.resume(throwing: error)
+                    return
+                }
+                
+                if isComplete {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                
+                continuation.resume(returning: nil)
+            }
+        }
+    }
+    
+    package func write(_ data: Data) async throws {
+        try await ensureConnected()
+        
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            self.connection.send(content: data, completion: .contentProcessed { error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume()
+                }
+            })
+        }
+    }
+    
+    private func cancelConnectTask() {
+        self.connectTask?.cancel()
+        self.connectTask = nil
+    }
+    
+    nonisolated package func close() {
+        self.connection.cancel()
+    }
+    
+    deinit {
+        // dont forget to close it next time boi
+        close()
+    }
+}

@@ -1,15 +1,6 @@
 # SwiftRSD
 
-RSD/RemotePairing service made in pure swift for... some projects I'm working on...
-
-> [!NOTE]
-> **This is my first attempt making something like this**
->
-> I have never made a device communicate with RSD before so for a proof of concept, I have used generative AI in certain parts of the codebase
->
-> **However:**
->
-> A rewrite is coming soon! With absolutely 0% AI boilerplate or "vibe-coded" parts
+RSD/RemotePairing service made in pure swift for [PlayLoader](https://github.com/PlayLoader/PlayLoader/) and more.
 
 ### Credits/References
 

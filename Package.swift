@@ -17,6 +17,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/KurishuTeam/MutexBackport", branch: "main"),
         .package(url: "https://github.com/IntelRyzenYT/swift-sock", branch: "main"),
+        .package(url: "https://github.com/SwiftyJSON/SwiftyJSON", from: "4.0.0")
     ],
     targets: [
         .target(
@@ -27,7 +28,8 @@ let package = Package(
                 .product(name: "Sock", package: "swift-sock"),
                 "RSDShared",
                 "RSDCDTunnel",
-                "RSDRemoteXPC"
+                "RSDRemoteXPC",
+                .product(name: "SwiftyJSON", package: "swiftyjson")
             ],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency")
@@ -38,6 +40,7 @@ let package = Package(
             dependencies: [
                 "TLV",
                 "RSDShared",
+                "RSDRemoteXPC",
                 .product(name: "Sock", package: "swift-sock"),
                 .product(name: "Mutex", package: "MutexBackport"),
             ],
@@ -46,7 +49,13 @@ let package = Package(
             ]
         ),
         .target(
-            name: "RSDShared"
+            name: "RSDShared",
+            dependencies: [
+                "TLV",
+                .product(name: "Mutex", package: "MutexBackport"),
+                .product(name: "Sock", package: "swift-sock"),
+                .product(name: "SwiftyJSON", package: "swiftyjson")
+            ]
         ),
         .target(
             name: "RSDRemoteXPC",

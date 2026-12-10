@@ -5,7 +5,7 @@ import Network
 
 import RSDShared
 
-final class RPPairingCryptoSession: Sendable {
+final class PairingCryptoSession: Sendable {
     private let clientKey: SymmetricKey
     private let serverKey: SymmetricKey
     private let encryptedSequenceNumber: Mutex<UInt64> = Mutex(0)
