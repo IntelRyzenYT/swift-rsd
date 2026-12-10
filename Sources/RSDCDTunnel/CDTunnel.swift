@@ -52,7 +52,8 @@ package actor CDTunnel {
     private let handshakeUUID: UUID
 
     private var tunnelInfo: CDTunnelInfo?
-    
+    package private(set) var udid: String?
+
     private var cdTunnelEstablished: Bool = false
     
     private func establishCDTunnel() async throws {
@@ -127,6 +128,11 @@ package actor CDTunnel {
         guard case let .dictionary(responseFields) = response,
               case let .dictionary(services)? = responseFields["Services"] else {
             throw CDTunnelError.invalidResponse
+        }
+
+        if case let .dictionary(properties)? = responseFields["Properties"],
+           case let .string(udid)? = properties["UniqueDeviceID"] {
+            self.udid = udid
         }
 
         var result: [String: RSDServiceInfo] = [:]
