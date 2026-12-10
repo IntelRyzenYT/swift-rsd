@@ -1,12 +1,6 @@
 # SwiftRSD
 
-RSD/RemotePairing service made in pure swift for... some projects I'm working on...
-
-> [!NOTE]
-> **Welcome to the rewrite branch!**
->
-> This is where I will be rewriting lots of the current architecture with better swift patterns, and more!
->
+RSD/RemotePairing service made in pure swift for [PlayLoader](https://github.com/PlayLoader/PlayLoader/) and more.
 
 ### Credits/References
 
