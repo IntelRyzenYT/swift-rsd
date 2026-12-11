@@ -1,0 +1,105 @@
+import Foundation
+import RSDShared
+
+public enum LockdownError: Error, Sendable {
+    case timedOut
+    case invalidResponse
+    case lockdownd(_ error: String)
+    case missingValue(_ key: String)
+}
+
+public actor LockdownClient: RemoteService {
+    public static let serviceName = "com.apple.mobile.lockdown.remote.trusted"
+
+    private let stream: any ByteStream
+    private let timeout: Duration
+
+    init(connection stream: any ByteStream, timeout: Duration = .seconds(5)) {
+        self.stream = stream
+        self.timeout = timeout
+    }
+
+    public init(stream: any ByteStream) async throws {
+        self.init(connection: stream)
+        try await checkIn()
+    }
+
+    public func getValue(key: String) async throws -> String {
+        let response = try await request(["Label": "swift-rsd", "Request": "GetValue", "Key": key])
+
+        if let error = response["Error"] as? String {
+            throw LockdownError.lockdownd(error)
+        }
+        guard let value = response["Value"] as? String, !value.isEmpty else {
+            throw LockdownError.missingValue(key)
+        }
+        return value
+    }
+
+    public nonisolated func close() {
+        stream.close()
+    }
+
+    private func checkIn() async throws {
+        let checkIn = try await request(["Label": "swift-rsd", "ProtocolVersion": "2", "Request": "RSDCheckin"])
+        if let error = checkIn["Error"] as? String {
+            throw LockdownError.lockdownd(error)
+        }
+        guard checkIn["Request"] as? String == "RSDCheckin" else {
+            throw LockdownError.invalidResponse
+        }
+
+        let startService = try await withTimeout { try await self.receive() }
+        if let error = startService["Error"] as? String {
+            throw LockdownError.lockdownd(error)
+        }
+        guard startService["Request"] as? String == "StartService" else {
+            throw LockdownError.invalidResponse
+        }
+    }
+
+    private func request(_ message: [String: String]) async throws -> [String: Any] {
+        try await withTimeout {
+            try await self.send(message)
+            return try await self.receive()
+        }
+    }
+
+    private func withTimeout(_ operation: () async throws -> [String: Any]) async throws -> [String: Any] {
+        let start = ContinuousClock.now
+        let timer = Task {
+            try await Task.sleep(for: timeout)
+            stream.close()
+        }
+        defer { timer.cancel() }
+
+        do {
+            return try await operation()
+        } catch {
+            if ContinuousClock.now - start >= timeout {
+                throw LockdownError.timedOut
+            }
+            throw error
+        }
+    }
+
+    private func send(_ message: [String: String]) async throws {
+        let body = try PropertyListSerialization.data(fromPropertyList: message, format: .xml, options: 0)
+        var packet = withUnsafeBytes(of: UInt32(body.count).bigEndian) { Data($0) }
+        packet.append(body)
+        try await stream.write(packet)
+    }
+
+    private func receive() async throws -> [String: Any] {
+        let header = try await stream.readExactly(exactLength: 4)
+        let length = header.reduce(0) { $0 << 8 | Int($1) }
+        guard length > 0, length <= 1 << 20 else {
+            throw LockdownError.invalidResponse
+        }
+        let body = try await stream.readExactly(exactLength: length)
+        guard let plist = try PropertyListSerialization.propertyList(from: body, format: nil) as? [String: Any] else {
+            throw LockdownError.invalidResponse
+        }
+        return plist
+    }
+}
