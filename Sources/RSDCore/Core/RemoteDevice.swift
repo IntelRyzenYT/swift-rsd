@@ -10,6 +10,7 @@ public actor RemoteDevice: Sendable {
     private var connected = false
     private var cdtunnel: CDTunnel?
     private var rsdServices: [String: RSDServiceInfo]?
+    private var udid: String?
     private var cdtunnelTask: Task<CDTunnel, Error>?
     
     internal init(stream: any ByteStream, pairingFile: RPPairingFile) {
@@ -42,14 +43,22 @@ public actor RemoteDevice: Sendable {
         let tunnel = try await establishCDTunnel()
         let services = try await tunnel.performRSDHandshake()
         rsdServices = services
+        if udid == nil, let handshakeUDID = await tunnel.udid, !handshakeUDID.isEmpty {
+            udid = handshakeUDID
+        }
         return services
     }
 
     public func getUDID() async throws -> String {
+        if let udid {
+            return udid
+        }
+
         if let lockdown = try? await connect(to: LockdownClient.self) {
             defer { lockdown.close() }
-            if let udid = try? await lockdown.getValue(key: "UniqueDeviceID") {
-                return udid
+            if let lockdownUDID = try? await lockdown.getValue(key: "UniqueDeviceID") {
+                udid = lockdownUDID
+                return lockdownUDID
             }
         }
 
@@ -57,10 +66,11 @@ public actor RemoteDevice: Sendable {
         if await tunnel.udid == nil {
             rsdServices = try await tunnel.performRSDHandshake()
         }
-        guard let udid = await tunnel.udid, !udid.isEmpty else {
+        guard let handshakeUDID = await tunnel.udid, !handshakeUDID.isEmpty else {
             throw RSDError.invalidState("The device did not report its UDID")
         }
-        return udid
+        udid = handshakeUDID
+        return handshakeUDID
     }
     
     private func establishCDTunnel() async throws -> CDTunnel {
