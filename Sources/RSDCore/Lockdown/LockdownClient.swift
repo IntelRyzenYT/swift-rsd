@@ -8,58 +8,24 @@ public enum LockdownError: Error, Sendable {
     case missingValue(_ key: String)
 }
 
-public actor LockdownClient {
-    public static let defaultHost = "10.7.0.1"
-    public static let defaultPort: UInt16 = 62078
+public actor LockdownClient: RemoteService {
+    public static let serviceName = "com.apple.mobile.lockdown.remote.trusted"
 
     private let stream: any ByteStream
     private let timeout: Duration
 
-    init(stream: any ByteStream, timeout: Duration = .seconds(5)) {
+    init(connection stream: any ByteStream, timeout: Duration = .seconds(5)) {
         self.stream = stream
         self.timeout = timeout
     }
 
-    public init(
-        host: String = LockdownClient.defaultHost,
-        port: UInt16 = LockdownClient.defaultPort,
-        timeout: Duration = .seconds(5)
-    ) throws {
-        let queue = DispatchQueue(label: "com.intelryzen.swiftrsd.lockdown")
-        self.init(
-            stream: try NetworkByteStream(host: host, port: port, queue: queue),
-            timeout: timeout
-        )
-    }
-
-    public static func fetchUDID(
-        host: String = LockdownClient.defaultHost,
-        port: UInt16 = LockdownClient.defaultPort,
-        timeout: Duration = .seconds(5)
-    ) async throws -> String {
-        let client = try LockdownClient(host: host, port: port, timeout: timeout)
-        defer { client.close() }
-        return try await client.getValue(key: "UniqueDeviceID")
+    public init(stream: any ByteStream) async throws {
+        self.init(connection: stream)
+        try await checkIn()
     }
 
     public func getValue(key: String) async throws -> String {
-        let start = ContinuousClock.now
-        let timer = Task {
-            try await Task.sleep(for: timeout)
-            stream.close()
-        }
-        defer { timer.cancel() }
-
-        let response: [String: Any]
-        do {
-            try await send(["Label": "swift-rsd", "Request": "GetValue", "Key": key])
-            response = try await receive()
-        } catch {
-            if ContinuousClock.now - start >= timeout {
-                throw LockdownError.timedOut
-            }
-            throw error
-        }
+        let response = try await request(["Label": "swift-rsd", "Request": "GetValue", "Key": key])
 
         if let error = response["Error"] as? String {
             throw LockdownError.lockdownd(error)
@@ -72,6 +38,49 @@ public actor LockdownClient {
 
     public nonisolated func close() {
         stream.close()
+    }
+
+    private func checkIn() async throws {
+        let checkIn = try await request(["Label": "swift-rsd", "ProtocolVersion": "2", "Request": "RSDCheckin"])
+        if let error = checkIn["Error"] as? String {
+            throw LockdownError.lockdownd(error)
+        }
+        guard checkIn["Request"] as? String == "RSDCheckin" else {
+            throw LockdownError.invalidResponse
+        }
+
+        let startService = try await withTimeout { try await self.receive() }
+        if let error = startService["Error"] as? String {
+            throw LockdownError.lockdownd(error)
+        }
+        guard startService["Request"] as? String == "StartService" else {
+            throw LockdownError.invalidResponse
+        }
+    }
+
+    private func request(_ message: [String: String]) async throws -> [String: Any] {
+        try await withTimeout {
+            try await self.send(message)
+            return try await self.receive()
+        }
+    }
+
+    private func withTimeout(_ operation: () async throws -> [String: Any]) async throws -> [String: Any] {
+        let start = ContinuousClock.now
+        let timer = Task {
+            try await Task.sleep(for: timeout)
+            stream.close()
+        }
+        defer { timer.cancel() }
+
+        do {
+            return try await operation()
+        } catch {
+            if ContinuousClock.now - start >= timeout {
+                throw LockdownError.timedOut
+            }
+            throw error
+        }
     }
 
     private func send(_ message: [String: String]) async throws {

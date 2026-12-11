@@ -40,19 +40,22 @@ public actor RemoteDevice: Sendable {
         }
 
         let tunnel = try await establishCDTunnel()
-        let services = try await tunnel.getRSDServices()
+        let services = try await tunnel.performRSDHandshake()
         rsdServices = services
         return services
     }
 
     public func getUDID() async throws -> String {
-        if let udid = try? await LockdownClient.fetchUDID() {
-            return udid
+        if let lockdown = try? await connect(to: LockdownClient.self) {
+            defer { lockdown.close() }
+            if let udid = try? await lockdown.getValue(key: "UniqueDeviceID") {
+                return udid
+            }
         }
 
         let tunnel = try await establishCDTunnel()
         if await tunnel.udid == nil {
-            rsdServices = try await tunnel.getRSDServices()
+            rsdServices = try await tunnel.performRSDHandshake()
         }
         guard let udid = await tunnel.udid, !udid.isEmpty else {
             throw RSDError.invalidState("The device did not report its UDID")
