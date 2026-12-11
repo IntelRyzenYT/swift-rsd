@@ -101,7 +101,7 @@ package actor CDTunnel {
         try await establishCDTunnel()
     }
     
-    package func getRSDServices() async throws -> [String: RSDServiceInfo] {
+    package func performRSDHandshake() async throws -> [String: RSDServiceInfo] {
         guard let tunnelInfo else {
             throw CDTunnelError.tunnelNotEstablished
         }
