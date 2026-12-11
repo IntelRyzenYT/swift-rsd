@@ -16,7 +16,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/KurishuTeam/MutexBackport", from: "1.0.0"),
-        .package(url: "https://github.com/IntelRyzenYT/swift-sock", from: "1.0.0"),
+        .package(url: "https://github.com/IntelRyzenYT/swift-sock", from: "0.5.0"),
         .package(url: "https://github.com/SwiftyJSON/SwiftyJSON", from: "4.0.0")
     ],
     targets: [
