@@ -1,13 +1,13 @@
 {
-  "originHash" : "9301440fd0f6f78c5cce25617f48bf0e8a20f01eefd571211e0ba3be99cfc1a9",
+  "originHash" : "eb02c7ce1cfbb22917a5c713996729872afaa2dd40bc7dd3fee84318356788d2",
   "pins" : [
     {
       "identity" : "mutexbackport",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/KurishuTeam/MutexBackport",
       "state" : {
-        "branch" : "main",
-        "revision" : "23fe084c12a460911b558d52a45f56b0874a72c0"
+        "revision" : "e6a002b94a41d277a87265cfc99f2aaa49abca42",
+        "version" : "1.0.1"
       }
     },
     {
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/IntelRyzenYT/swift-sock",
       "state" : {
-        "branch" : "main",
-        "revision" : "82a6c70b8f55e032e82d0335d49e9678fc0760fc"
+        "revision" : "69083bd96936f313bfc84b3c2d9664f18d57242e",
+        "version" : "0.5.1"
       }
     },
     {

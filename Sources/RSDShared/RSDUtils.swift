@@ -1,7 +1,7 @@
 import Foundation
 import SwiftyJSON
 
-package func wrapInEnvelope(
+@_spi(Package) public func wrapInEnvelope(
     _ data: Data, 
     sequenceNumber: Int, 
     originatedBy origin: String = "host"
@@ -17,7 +17,7 @@ package func wrapInEnvelope(
     ])
 }
 
-package func wrapInEnvelope(
+@_spi(Package) public func wrapInEnvelope(
     _ json: JSON, 
     sequenceNumber: Int, 
     originatedBy origin: String = "host"
@@ -33,7 +33,7 @@ package func wrapInEnvelope(
     ])
 }
 
-package func wrapInEncryptedEnvelope(
+@_spi(Package) public func wrapInEncryptedEnvelope(
     _ ciphertext: Data, 
     sequenceNumber: Int, 
     originatedBy origin: String = "host"
@@ -49,18 +49,18 @@ package func wrapInEncryptedEnvelope(
     ])
 }
 
-package func unwrapEnvelope(_ json: JSON) -> JSON {
+@_spi(Package) public func unwrapEnvelope(_ json: JSON) -> JSON {
     return json["message"]["plain"]["_0"]
 }
 
-package func unwrapEnvelope(_ data: Data) throws -> Data {
+@_spi(Package) public func unwrapEnvelope(_ data: Data) throws -> Data {
     return try JSON(data: data)["message"]["plain"]["_0"].rawData()
 }
 
-package func unwrapEncryptedEnvelope(_ json: JSON) -> Data? {
+@_spi(Package) public func unwrapEncryptedEnvelope(_ json: JSON) -> Data? {
     return Data(base64Encoded: json["message"]["streamEncrypted"]["_0"].string ?? "")
 }
 
-package func unwrapEncryptedEnvelope(_ data: Data) throws -> Data? {
+@_spi(Package) public func unwrapEncryptedEnvelope(_ data: Data) throws -> Data? {
     try unwrapEncryptedEnvelope(JSON(data: data))
 }

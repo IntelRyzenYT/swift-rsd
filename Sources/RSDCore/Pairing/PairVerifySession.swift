@@ -1,7 +1,7 @@
 import Foundation
 import TLV
 import CryptoKit
-import RSDShared
+@_spi(Package) import RSDShared
 
 struct PairVerifySession: Sendable {
     private let pairingFile: RPPairingFile

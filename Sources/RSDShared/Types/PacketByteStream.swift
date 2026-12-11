@@ -1,40 +1,40 @@
 import Foundation
 
-package actor PacketByteStream<T: Packet>: ByteStream {
+@_spi(Package) public actor PacketByteStream<T: Packet>: ByteStream {
     private let stream: any ByteStream 
     private var sequenceNumber: Int = 0
     
-    package init(wrapping existingStream: any ByteStream, forPacketType: T.Type = T.self) {
+    @_spi(Package) public init(wrapping existingStream: any ByteStream, forPacketType: T.Type = T.self) {
         self.stream = existingStream
     }
     
     // MARK: conformance
-    package func write(_ data: Data) async throws {
+    @_spi(Package) public func write(_ data: Data) async throws {
         try await stream.write(data)
     }
     
     // basically an equivalent to receiveRaw(maxLength:) -> Data?
-    package func read(maxLength: Int) async throws -> Data? {
+    @_spi(Package) public func read(maxLength: Int) async throws -> Data? {
         try await stream.read(maxLength: maxLength) 
     }
     
-    nonisolated package func close() {
+    @_spi(Package) nonisolated public func close() {
         stream.close()
     }
     
     // MARK: send utils
     
-    package func sendRaw(_ data: Data) async throws {
+    @_spi(Package) public func sendRaw(_ data: Data) async throws {
         try await write(data)
     }
     
-    package func sendPacket(_ packet: T) async throws {
+    @_spi(Package) public func sendPacket(_ packet: T) async throws {
         try await write(packet.serialize())
     }
     
     // MARK: recv utils
     
-    package func receivePacket() async throws -> T {
+    @_spi(Package) public func receivePacket() async throws -> T {
         let header = try await readExactly(exactLength: T.headerLength)
         let length = try T.lengthFromHeader(header: header)
         
@@ -50,7 +50,7 @@ package actor PacketByteStream<T: Packet>: ByteStream {
 import SwiftyJSON
 
 extension PacketByteStream {
-    package func sendPlain(_ json: JSON) async throws {
+    @_spi(Package) public func sendPlain(_ json: JSON) async throws {
         let envelope = try wrapInEnvelope(
             json,
             sequenceNumber: sequenceNumber
@@ -67,7 +67,7 @@ extension PacketByteStream {
 // RPPairing
 
 extension PacketByteStream where T == RPPairingPacket {
-    package func sendEncrypted(_ ciphertext: Data) async throws {
+    @_spi(Package) public func sendEncrypted(_ ciphertext: Data) async throws {
         let envelope = try wrapInEncryptedEnvelope(
             ciphertext,
             sequenceNumber: sequenceNumber
@@ -78,7 +78,7 @@ extension PacketByteStream where T == RPPairingPacket {
         sequenceNumber += 1
     }
     
-    package func sendPlain(_ plaintext: Data) async throws {
+    @_spi(Package) public func sendPlain(_ plaintext: Data) async throws {
         let envelope = try wrapInEnvelope(
             plaintext,
             sequenceNumber: sequenceNumber
@@ -91,7 +91,7 @@ extension PacketByteStream where T == RPPairingPacket {
 }
 
 extension PacketByteStream where T == CDTunnelPacket {
-    package func sendPlain(_ plaintext: Data) async throws {
+    @_spi(Package) public func sendPlain(_ plaintext: Data) async throws {
         let packet = T(contents: plaintext)
         defer { sequenceNumber += 1 }
         try await self.sendPacket(packet)

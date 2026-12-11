@@ -1,6 +1,6 @@
 import Foundation
 import Sock
-import RSDShared
+@_spi(Package) import RSDShared
 
 actor TCPSocketByteStream: ByteStream {
     private let socket: TCPSocket

@@ -1,7 +1,6 @@
 import Foundation
-import RSDShared
 
-public struct RPPairingPacket: Packet, Sendable {
+@_spi(Package) public struct RPPairingPacket: Packet, Sendable {
     public enum ParsingError: LocalizedError {
         case invalidMagic
         case exceedsMaxLength
@@ -32,7 +31,7 @@ public struct RPPairingPacket: Packet, Sendable {
         return frame
     }
     
-    package static var headerLength: Int {
+    @_spi(Package) public static var headerLength: Int {
         RSDConstants.rppairingPacketHeaderMaxLength
     }
 

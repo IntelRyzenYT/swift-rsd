@@ -1,6 +1,6 @@
 import Foundation
-import RSDShared
-import RSDCDTunnel
+@_spi(Package) import RSDShared
+@_spi(Package) import RSDCDTunnel
 
 public actor RemoteDevice: Sendable {
     private let stream: any ByteStream

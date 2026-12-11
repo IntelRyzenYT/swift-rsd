@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-import RSDShared
+@_spi(Package) import RSDShared
 @testable import RSDCore
 
 final class MockLockdownStream: ByteStream, @unchecked Sendable {

@@ -1,8 +1,8 @@
-import RSDShared
+@_spi(Package) import RSDShared
 import Sock
 import Foundation
 
-package actor RemoteXPC {
+@_spi(Package) public actor RemoteXPC {
     private enum ConnectionError: LocalizedError {
         case socketClosed
         case streamReset(streamID: UInt32, errorCode: UInt32?)
@@ -37,12 +37,12 @@ package actor RemoteXPC {
     private var peerInitialWindow = defaultWindow
     private var streamSendWindows: [UInt32: Int64] = [:]
 
-    package init(socket: TCPSocket, handshakeUUID: UUID) {
+    @_spi(Package) public init(socket: TCPSocket, handshakeUUID: UUID) {
         self.socket = socket
         self.handshakeUUID = handshakeUUID
     }
 
-    package func start() async throws {
+    @_spi(Package) public func start() async throws {
         guard !started else { return }
 
         try await socket.write(Data(RSDConstants.http2Preface.utf8))
@@ -52,7 +52,7 @@ package actor RemoteXPC {
         started = true
     }
 
-    package func performRSDHandshake() async throws -> RemoteXPCValue {
+    @_spi(Package) public func performRSDHandshake() async throws -> RemoteXPCValue {
         guard started else {
             throw NSError(domain: "com.intelryzen.rsd", code: 2)
         }
@@ -64,7 +64,7 @@ package actor RemoteXPC {
         return try await receiveMessage(from: Self.rootChannel)
     }
 
-    package func sendRequest(
+    @_spi(Package) public func sendRequest(
         _ value: RemoteXPCValue,
         streamID: UInt32 = 1
     ) async throws -> RemoteXPCValue {
@@ -80,7 +80,7 @@ package actor RemoteXPC {
         return try await receiveMessage(from: streamID)
     }
 
-    package static func initialHandshakeData() -> Data {
+    @_spi(Package) public static func initialHandshakeData() -> Data {
         var data = Data(RSDConstants.http2Preface.utf8)
         for frame in handshakeFrames() {
             data.append(frame)
@@ -116,7 +116,7 @@ package actor RemoteXPC {
         ]
     }
 
-    package static func rsdPeerHandshake(uuid: UUID) -> RemoteXPCValue {
+    @_spi(Package) public static func rsdPeerHandshake(uuid: UUID) -> RemoteXPCValue {
         .dictionary([
             "MessageType": .string("Handshake"),
             "MessagingProtocolVersion": .uint64(7),
@@ -129,7 +129,7 @@ package actor RemoteXPC {
         ])
     }
 
-    package static func rsdPeerHandshakeMessage(uuid: UUID) -> Data {
+    @_spi(Package) public static func rsdPeerHandshakeMessage(uuid: UUID) -> Data {
         RemoteXPCCodec.encodeMessage(
             rsdPeerHandshake(uuid: uuid),
             flags: [.alwaysSet, .dataFlag],

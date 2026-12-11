@@ -1,7 +1,7 @@
-import RSDShared
+@_spi(Package) import RSDShared
 import Foundation
 
-package struct RemoteXPCCodec {
+@_spi(Package) public struct RemoteXPCCodec {
     private enum XPCObjectType: UInt32 {
         case null = 0x00001000
         case bool = 0x00002000
@@ -18,7 +18,7 @@ package struct RemoteXPCCodec {
 
     private static let wrapperHeaderLength = 24
 
-    package static func encodeMessage(
+    @_spi(Package) public static func encodeMessage(
         _ value: RemoteXPCValue?,
         flags: RemoteXPCFlags = [.alwaysSet],
         messageID: UInt64
@@ -33,7 +33,7 @@ package struct RemoteXPCCodec {
         return frame
     }
 
-    package static func encodeObjectRoot(_ value: RemoteXPCValue) -> Data {
+    @_spi(Package) public static func encodeObjectRoot(_ value: RemoteXPCValue) -> Data {
         var data = Data()
         data.appendLE(RSDConstants.xpcObjectMagic)
         data.appendLE(RSDConstants.xpcProtocolVersion)
@@ -111,7 +111,7 @@ package struct RemoteXPCCodec {
         }
     }
 
-    package static func decodeMessage(
+    @_spi(Package) public static func decodeMessage(
         _ data: Data
     ) throws -> (flags: RemoteXPCFlags, messageID: UInt64, body: RemoteXPCValue?) {
         var cursor = 0
@@ -138,7 +138,7 @@ package struct RemoteXPCCodec {
         )
     }
 
-    package static func decodeMessages(
+    @_spi(Package) public static func decodeMessages(
         from data: inout Data
     ) throws -> [(flags: RemoteXPCFlags, messageID: UInt64, body: RemoteXPCValue?)] {
         var messages: [(flags: RemoteXPCFlags, messageID: UInt64, body: RemoteXPCValue?)] = []
@@ -165,7 +165,7 @@ package struct RemoteXPCCodec {
         return wrapperHeaderLength + Int(bodyLength)
     }
 
-    package static func decodeObjectRoot(_ data: Data) throws -> RemoteXPCValue {
+    @_spi(Package) public static func decodeObjectRoot(_ data: Data) throws -> RemoteXPCValue {
         var cursor = 0
         let magic: UInt32 = try data.readLE(at: &cursor)
         guard magic == RSDConstants.xpcObjectMagic else {

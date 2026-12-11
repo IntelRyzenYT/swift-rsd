@@ -1,5 +1,5 @@
 import Foundation
-import RSDShared
+@_spi(Package) import RSDShared
 
 public protocol ServiceProvider {
     func openStream(for service: String) async throws -> any ByteStream

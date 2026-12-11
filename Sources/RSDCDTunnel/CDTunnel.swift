@@ -4,11 +4,11 @@ import CryptoKit
 import Security
 import Mutex
 import Sock
-import RSDShared
-import RSDRemoteXPC
+@_spi(Package) import RSDShared
+@_spi(Package) import RSDRemoteXPC
 
-package struct CDTunnelRequests: Sendable {
-    package struct HandshakeRequest: Codable {
+@_spi(Package) public struct CDTunnelRequests: Sendable {
+    @_spi(Package) public struct HandshakeRequest: Codable {
         var type = "clientHandshakeRequest"
         var mtu = 16000
         
@@ -39,20 +39,20 @@ private struct CDTunnelHandshakeResponse: Decodable {
     let serverRSDPort: UInt16
 }
 
-package struct CDTunnelInfo: Sendable {
-    package let clientAddress: String
-    package let serverAddress: String
-    package let mtu: UInt16
-    package let serverRSDPort: UInt16
+@_spi(Package) public struct CDTunnelInfo: Sendable {
+    @_spi(Package) public let clientAddress: String
+    @_spi(Package) public let serverAddress: String
+    @_spi(Package) public let mtu: UInt16
+    @_spi(Package) public let serverRSDPort: UInt16
 }
 
-package actor CDTunnel {
+@_spi(Package) public actor CDTunnel {
     private let stream: PacketByteStream<CDTunnelPacket>
     private let stack: SockStack
     private let handshakeUUID: UUID
 
     private var tunnelInfo: CDTunnelInfo?
-    package private(set) var udid: String?
+    @_spi(Package) public private(set) var udid: String?
 
     private var cdTunnelEstablished: Bool = false
     
@@ -73,7 +73,7 @@ package actor CDTunnel {
         cdTunnelEstablished = true
     }
     
-    package init(
+    @_spi(Package) public init(
         deviceIP: String,
         listenerPort: UInt16,
         psk: SymmetricKey,
@@ -101,7 +101,7 @@ package actor CDTunnel {
         try await establishCDTunnel()
     }
     
-    package func performRSDHandshake() async throws -> [String: RSDServiceInfo] {
+    @_spi(Package) public func performRSDHandshake() async throws -> [String: RSDServiceInfo] {
         guard let tunnelInfo else {
             throw CDTunnelError.tunnelNotEstablished
         }
@@ -154,7 +154,7 @@ package actor CDTunnel {
         return result
     }
     
-    package func connectToService(info: RSDServiceInfo) async throws -> any ByteStream {
+    @_spi(Package) public func connectToService(info: RSDServiceInfo) async throws -> any ByteStream {
         guard let tunnelInfo else {
             throw CDTunnelError.tunnelNotEstablished
         }
@@ -169,7 +169,7 @@ package actor CDTunnel {
         return TCPSocketByteStream(socket: socket)
     }
     
-    package func connectToPort(port: UInt16) async throws -> any ByteStream {
+    @_spi(Package) public func connectToPort(port: UInt16) async throws -> any ByteStream {
         guard let tunnelInfo else {
             throw CDTunnelError.tunnelNotEstablished
         }

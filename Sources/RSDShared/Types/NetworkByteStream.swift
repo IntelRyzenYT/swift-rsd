@@ -13,7 +13,7 @@ enum NetworkByteStreamError: LocalizedError {
     }
 }
 
-package actor NetworkByteStream: ByteStream, Sendable {
+@_spi(Package) public actor NetworkByteStream: ByteStream, Sendable {
     private let connection: NWConnection
     private let queue: DispatchQueue
     private var connectTask: Task<Void, Error>?
@@ -23,7 +23,7 @@ package actor NetworkByteStream: ByteStream, Sendable {
         self.queue = queue
     }
     
-    package init(host: String, port: UInt16, parameters: NWParameters = .tcp,  queue: DispatchQueue) throws {
+    @_spi(Package) public init(host: String, port: UInt16, parameters: NWParameters = .tcp,  queue: DispatchQueue) throws {
         guard let port = NWEndpoint.Port(rawValue: port) else {
             throw NetworkByteStreamError.invalidPort
         }
@@ -33,7 +33,7 @@ package actor NetworkByteStream: ByteStream, Sendable {
         ), parameters: parameters, queue: queue)
     }
     
-    package func ensureConnected() async throws {
+    @_spi(Package) public func ensureConnected() async throws {
         if connection.state == .ready { return }
         
         if let task = connectTask {
@@ -72,7 +72,7 @@ package actor NetworkByteStream: ByteStream, Sendable {
         return try await task.value
     }
     
-    package func read(maxLength: Int) async throws -> Data? {
+    @_spi(Package) public func read(maxLength: Int) async throws -> Data? {
         try await ensureConnected()
         
         return try await withCheckedThrowingContinuation { continuation in
@@ -97,7 +97,7 @@ package actor NetworkByteStream: ByteStream, Sendable {
         }
     }
     
-    package func write(_ data: Data) async throws {
+    @_spi(Package) public func write(_ data: Data) async throws {
         try await ensureConnected()
         
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
@@ -116,7 +116,7 @@ package actor NetworkByteStream: ByteStream, Sendable {
         self.connectTask = nil
     }
     
-    nonisolated package func close() {
+    @_spi(Package) nonisolated public func close() {
         self.connection.cancel()
     }
     

@@ -1,6 +1,6 @@
 import Foundation
 import CryptoKit
-import RSDShared
+@_spi(Package) import RSDShared
 import TLV
 
 actor PairingClient {

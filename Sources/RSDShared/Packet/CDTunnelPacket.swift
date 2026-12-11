@@ -1,12 +1,12 @@
 import Foundation
 
-package struct CDTunnelPacket: Packet, Sendable {
-    package enum ParsingError: LocalizedError {
+@_spi(Package) public struct CDTunnelPacket: Packet, Sendable {
+    @_spi(Package) public enum ParsingError: LocalizedError {
         case invalidMagic
         case exceedsMaxLength
         case tooSmall
 
-        package var errorDescription: String? {
+        @_spi(Package) public var errorDescription: String? {
             switch self {
             case .invalidMagic:
                 "The CDTunnel magic was invalid."
@@ -18,11 +18,11 @@ package struct CDTunnelPacket: Packet, Sendable {
         }
     }
 
-    package var magic: Data
-    package var length: UInt16
-    package var content: Data
+    @_spi(Package) public var magic: Data
+    @_spi(Package) public var length: UInt16
+    @_spi(Package) public var content: Data
 
-    package func serialize() -> Data {
+    @_spi(Package) public func serialize() -> Data {
         var frame = Data(capacity: magic.count + 2 + content.count)
         frame.append(magic)
 
@@ -35,11 +35,11 @@ package struct CDTunnelPacket: Packet, Sendable {
         return frame
     }
 
-    package static var headerLength: Int {
+    @_spi(Package) public static var headerLength: Int {
         RSDConstants.cdTunnelMagic.count + 2
     }
 
-    package static func lengthFromHeader(header: Data) throws -> Int {
+    @_spi(Package) public static func lengthFromHeader(header: Data) throws -> Int {
         let magicCount = RSDConstants.cdTunnelMagic.count
 
         guard header.count >= headerLength else {
@@ -53,7 +53,7 @@ package struct CDTunnelPacket: Packet, Sendable {
         return Int((UInt16(header[magicCount]) << 8) | UInt16(header[magicCount + 1]))
     }
 
-    package init(from packetData: Data) throws {
+    @_spi(Package) public init(from packetData: Data) throws {
         let expectedMagic = RSDConstants.cdTunnelMagic
         let expectedMagicLength = expectedMagic.count
         let packetHeaderLength = Self.headerLength
@@ -85,13 +85,13 @@ package struct CDTunnelPacket: Packet, Sendable {
         self.content = Data(packetData[payloadStart..<payloadEnd])
     }
 
-    package init(contents: Data) {
+    @_spi(Package) public init(contents: Data) {
         self.magic = RSDConstants.cdTunnelMagic
         self.length = UInt16(contents.count)
         self.content = contents
     }
 
-    package init(length: UInt16, content: Data) {
+    @_spi(Package) public init(length: UInt16, content: Data) {
         self.magic = RSDConstants.cdTunnelMagic
         self.length = length
         self.content = content

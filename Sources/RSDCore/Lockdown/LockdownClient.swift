@@ -1,5 +1,5 @@
 import Foundation
-import RSDShared
+@_spi(Package) import RSDShared
 
 public enum LockdownError: Error, Sendable {
     case timedOut

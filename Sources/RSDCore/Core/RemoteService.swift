@@ -1,5 +1,5 @@
 import Foundation
-import RSDShared
+@_spi(Package) import RSDShared
 
 public protocol RemoteService {
     static var serviceName: String { get }

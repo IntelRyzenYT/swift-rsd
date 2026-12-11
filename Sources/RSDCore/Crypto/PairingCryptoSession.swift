@@ -3,7 +3,7 @@ import CryptoKit
 import Mutex
 import Network
 
-import RSDShared
+@_spi(Package) import RSDShared
 
 final class PairingCryptoSession: Sendable {
     private let clientKey: SymmetricKey

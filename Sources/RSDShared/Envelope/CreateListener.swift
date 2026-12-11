@@ -1,22 +1,22 @@
 import Foundation
 
-package enum CreateListenerRequest: Codable, Sendable {
+@_spi(Package) public enum CreateListenerRequest: Codable, Sendable {
     case request(Request)
     
-    package struct Request: Codable, Sendable {
-        package var createListener: Info
+    @_spi(Package) public struct Request: Codable, Sendable {
+        @_spi(Package) public var createListener: Info
         
-        package struct Info: Codable, Sendable {
-            package var key: Data
-            package var transportProtocolType = "tcp"
+        @_spi(Package) public struct Info: Codable, Sendable {
+            @_spi(Package) public var key: Data
+            @_spi(Package) public var transportProtocolType = "tcp"
         }
     }
     
-    package static func create(key: Data) -> CreateListenerRequest {
+    @_spi(Package) public static func create(key: Data) -> CreateListenerRequest {
         return .request(.init(createListener: .init(key: key)))
     }
     
-    package static func createJSON(key: Data) throws -> Data {
+    @_spi(Package) public static func createJSON(key: Data) throws -> Data {
         let encoder = JSONEncoder()
         encoder.dataEncodingStrategy = .base64
         
@@ -24,10 +24,10 @@ package enum CreateListenerRequest: Codable, Sendable {
     }
 }
 
-package struct CreateListenerResponse: Codable, Sendable {
-    package var createListener: Info
+@_spi(Package) public struct CreateListenerResponse: Codable, Sendable {
+    @_spi(Package) public var createListener: Info
     
-    package struct Info: Codable, Sendable {
-        package var port: UInt16
+    @_spi(Package) public struct Info: Codable, Sendable {
+        @_spi(Package) public var port: UInt16
     }
 }
