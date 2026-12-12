@@ -54,7 +54,10 @@ public actor PairingServer {
             throw PairingServerError.invalidPairSetup
         }
         
-        let message = try RPPairingMessage.createHandshakeResponse(peerInfo: .init(name: hostInfo.name, model: hostInfo.model))
+        let message = try RPPairingMessage.createHandshakeResponse(
+            allowsPinlessPairing: hostInfo.allowsPinlessPairing,
+            peerInfo: .init(name: hostInfo.name, model: hostInfo.model)
+        )
         try await stream.sendPlain(message)
     }
     
