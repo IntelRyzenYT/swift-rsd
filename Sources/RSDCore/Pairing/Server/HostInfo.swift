@@ -1,21 +1,33 @@
 import Foundation
 
-public struct HostInfo {
+public struct HostInfo: Sendable {
     /// The display name of the host
-    public var name: String
+    public let name: String
     
     /// UUID Identifier
-    public var identifier: String
+    public let identifier: String
     
-    /// 32-bit generated authTag
-    public var authTag: Data
+    /// 16-bit generated authTag
+    public let authTag: Data
     
     /// Mac model identifier (e.g. Mac17,7)
-    public var model: String
+    public let model: String
     
     /// Wire protocol version during the handshake
-    public var wireProtocolVersion: UInt8
+    public let wireProtocolVersion: UInt8
     
     /// Whether you want to allow pinless pairing or not
-    public var allowsPinlessPairing: Bool
+    public let allowsPinlessPairing: Bool
+    
+    
+    public static func `default`() -> HostInfo {
+        return .init(
+            name: "SwiftRSD", 
+            identifier: "", 
+            authTag: Data(repeating: 0, count: 16), 
+            model: "Mac17,7", 
+            wireProtocolVersion: 26, 
+            allowsPinlessPairing: true
+        )
+    }
 }

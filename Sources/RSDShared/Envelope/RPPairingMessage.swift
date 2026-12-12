@@ -43,17 +43,20 @@ import TLV
         ).toJSON()
     }
     
-    @_spi(Package) public static func create(with tlv8Data: Data, startNewSession: Bool) throws -> Data {
-        return try self.event(
-            .pairingData((
-                .init(
-                    data: tlv8Data, 
-                    kind: "verifyManualPairing", 
-                    startNewSession: startNewSession
-                )
-            ))
-        ).toJSON()
-    }
+    @_spi(Package) public static func createHandshakeResponse(
+            forRequestIdentifier: Int = 0,
+            allowsPinlessPairing: Bool = true,
+            peerInfo: Response.HandshakeResponse.PeerDeviceInfo
+        ) throws -> Data {
+            let payload = Response.HandshakeResponse.HandshakePayload(
+                deviceOptions: .init(allowsPinlessPairing: allowsPinlessPairing),
+                peerDeviceInfo: peerInfo
+            )
+            
+            return try self.response(
+                .handshake(.init(forRequestIdentifier: forRequestIdentifier, payload: payload))
+            ).toJSON()
+        }
     
     @_spi(Package) public static func createPairVerifyFailed() throws -> Data {
         return try self.event(.pairVerifyFailed()).toJSON()
@@ -70,11 +73,11 @@ import TLV
     case handshake(HandshakeRequest)
     
     @_spi(Package) public struct HandshakeRequest: Codable {
-        let hostOptions: HostOptions
-        let wireProtocolVersion: Int
+        @_spi(Package) public let hostOptions: HostOptions
+        @_spi(Package) public  let wireProtocolVersion: Int
         
-        struct HostOptions: Codable {
-            let attemptPairVerify: Bool
+        @_spi(Package) public struct HostOptions: Codable {
+            @_spi(Package) public let attemptPairVerify: Bool
         }
     }
 }
@@ -92,13 +95,98 @@ import TLV
 }
 
 @_spi(Package) public enum Response: Codable {
-    case handshake(HandshakeResponse) 
+    case handshake(HandshakeResponse)
+    
+    @_spi(Package) public init(from decoder: Decoder) throws {
+        self = .handshake(try HandshakeResponse(from: decoder))
+    }
+    
+    @_spi(Package) public func encode(to encoder: Encoder) throws {
+        switch self {
+        case .handshake(let response):
+            try response.encode(to: encoder)
+        }
+    }
     
     @_spi(Package) public struct HandshakeResponse: Codable {
-        var status: String
+        @_spi(Package) public var forRequestIdentifier: Int
+        @_spi(Package) public var status: Handshake
         
         enum CodingKeys: String, CodingKey {
+            case forRequestIdentifier
             case status = "_1"
+        }
+        
+        @_spi(Package) public init(forRequestIdentifier: Int = 0, payload: HandshakePayload) {
+            self.forRequestIdentifier = forRequestIdentifier
+            self.status = .handshake(payload)
+        }
+        
+        @_spi(Package) public enum Handshake: Codable {
+            case handshake(HandshakePayload)
+        }
+        
+        @_spi(Package) public struct HandshakePayload: Codable {
+            @_spi(Package) public var wireProtocolVersion: Int
+            @_spi(Package) public var minimumSupportedWireProtocolVersion: Int
+            @_spi(Package) public var deviceOptions: DeviceOptions
+            @_spi(Package) public var peerDeviceInfo: PeerDeviceInfo
+            
+            @_spi(Package) public init(
+                wireProtocolVersion: Int = 26,
+                minimumSupportedWireProtocolVersion: Int = 8,
+                deviceOptions: DeviceOptions,
+                peerDeviceInfo: PeerDeviceInfo
+            ) {
+                self.wireProtocolVersion = wireProtocolVersion
+                self.minimumSupportedWireProtocolVersion = minimumSupportedWireProtocolVersion
+                self.deviceOptions = deviceOptions
+                self.peerDeviceInfo = peerDeviceInfo
+            }
+        }
+        
+        @_spi(Package) public struct DeviceOptions: Codable {
+            @_spi(Package) public var allowsPairSetup: Bool
+            @_spi(Package) public var allowsPinlessPairing: Bool
+            @_spi(Package) public var allowsIncomingTunnelConnections: Bool
+            @_spi(Package) public var allowsUpgradeOfLockdownPairings: Bool
+            @_spi(Package) public var allowsSharingSensitiveInfo: Bool
+            
+            @_spi(Package) public init(
+                allowsPairSetup: Bool = true,
+                allowsPinlessPairing: Bool = true,
+                allowsIncomingTunnelConnections: Bool = false,
+                allowsUpgradeOfLockdownPairings: Bool = false,
+                allowsSharingSensitiveInfo: Bool = false
+            ) {
+                self.allowsPairSetup = allowsPairSetup
+                self.allowsPinlessPairing = allowsPinlessPairing
+                self.allowsIncomingTunnelConnections = allowsIncomingTunnelConnections
+                self.allowsUpgradeOfLockdownPairings = allowsUpgradeOfLockdownPairings
+                self.allowsSharingSensitiveInfo = allowsSharingSensitiveInfo
+            }
+        }
+        
+        @_spi(Package) public struct PeerDeviceInfo: Codable {
+            @_spi(Package) public var udid: String
+            @_spi(Package) public var deviceKVSIncludesSensitiveInfo: Bool
+            @_spi(Package) public var identifier: String
+            @_spi(Package) public var name: String
+            @_spi(Package) public var model: String
+            
+            @_spi(Package) public init(
+                udid: String = "",
+                deviceKVSIncludesSensitiveInfo: Bool = false,
+                identifier: String = "",
+                name: String,
+                model: String
+            ) {
+                self.udid = udid
+                self.deviceKVSIncludesSensitiveInfo = deviceKVSIncludesSensitiveInfo
+                self.identifier = identifier
+                self.name = name
+                self.model = model
+            }
         }
     }
 }

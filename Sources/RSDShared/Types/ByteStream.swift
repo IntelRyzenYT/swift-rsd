@@ -1,7 +1,7 @@
 import Foundation
 import Sock
 
-public protocol ByteStream: RawIPTransport {
+public protocol ByteStream: RawIPTransport, Sendable {
     func read(maxLength: Int) async throws -> Data?
     func write(_ data: Data) async throws
     func close()
