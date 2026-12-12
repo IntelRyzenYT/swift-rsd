@@ -3,10 +3,15 @@ import Sock
 import Foundation
 
 @_spi(Package) public actor RemoteXPC {
+    private enum Phase: String {
+        case startup
+        case rsdHandshake = "RSD handshake"
+    }
+
     private enum ConnectionError: LocalizedError {
         case socketClosed
         case streamReset(streamID: UInt32, errorCode: UInt32?)
-        case peerGoAway(lastStreamID: UInt32?, errorCode: UInt32?, debugData: Data)
+        case peerGoAway(phase: Phase, lastStreamID: UInt32?, errorCode: UInt32?, debugData: Data)
 
         var errorDescription: String? {
             switch self {
@@ -14,9 +19,9 @@ import Foundation
                 return "RemoteXPC TCP byte stream closed before the handshake completed"
             case let .streamReset(streamID, errorCode):
                 return "RemoteXPC peer sent RST_STREAM for stream \(streamID), error code \(errorCode.map(String.init) ?? "unavailable")"
-            case let .peerGoAway(lastStreamID, errorCode, debugData):
+            case let .peerGoAway(phase, lastStreamID, errorCode, debugData):
                 let debug = debugData.map { String(format: "%02x", $0) }.joined()
-                return "RemoteXPC peer sent GOAWAY (last stream \(lastStreamID.map(String.init) ?? "unavailable"), error code \(errorCode.map(String.init) ?? "unavailable"), debug data \(debug.isEmpty ? "none" : debug))"
+                return "RemoteXPC peer sent GOAWAY during \(phase.rawValue) (last stream \(lastStreamID.map(String.init) ?? "unavailable"), error code \(errorCode.map(String.init) ?? "unavailable"), debug data \(debug.isEmpty ? "none" : debug))"
             }
         }
     }
@@ -24,11 +29,13 @@ import Foundation
     private static let rootChannel: UInt32 = 1
     private static let replyChannel: UInt32 = 3
     private static let rootMessageID: UInt64 = 1
+    private static let initialMessageID: UInt64 = 0
     private static let defaultWindow: Int64 = 65_535
     private static let maxFrameSize = 16_384
 
     private let socket: TCPSocket
     private let handshakeUUID: UUID
+    private var phase = Phase.startup
     private var started = false
     private var readBuffer = Data()
     private var partialMessages: [UInt32: Data] = [:]
@@ -36,6 +43,7 @@ import Foundation
     private var connectionSendWindow = defaultWindow
     private var peerInitialWindow = defaultWindow
     private var streamSendWindows: [UInt32: Int64] = [:]
+    private var receivedSettingsFrame = false
 
     @_spi(Package) public init(socket: TCPSocket, handshakeUUID: UUID) {
         self.socket = socket
@@ -49,6 +57,9 @@ import Foundation
         for frame in Self.handshakeFrames() {
             try await socket.write(frame)
         }
+        while !receivedSettingsFrame {
+            try await pump()
+        }
         started = true
     }
 
@@ -57,11 +68,12 @@ import Foundation
             throw NSError(domain: "com.intelryzen.rsd", code: 2)
         }
 
+        phase = .rsdHandshake
         try await sendData(
             Self.rsdPeerHandshakeMessage(uuid: handshakeUUID),
             streamID: Self.rootChannel
         )
-        return try await receiveMessage(from: Self.rootChannel)
+        return try await receiveMessage(from: [Self.rootChannel, Self.replyChannel])
     }
 
     @_spi(Package) public func sendRequest(
@@ -92,17 +104,17 @@ import Foundation
         let emptyRootDictionary = RemoteXPCCodec.encodeMessage(
             .dictionary([:]),
             flags: [.alwaysSet],
-            messageID: rootMessageID
+            messageID: initialMessageID
         )
         let replyInit = RemoteXPCCodec.encodeMessage(
             nil,
             flags: [.alwaysSet, .initHandshake],
-            messageID: rootMessageID
+            messageID: initialMessageID
         )
         let rootTerminator = RemoteXPCCodec.encodeMessage(
             nil,
             flags: .rootChannelTerminator,
-            messageID: rootMessageID
+            messageID: initialMessageID
         )
 
         return [
@@ -111,8 +123,8 @@ import Foundation
             HTTP2Frame.remoteXPCHeaders(streamID: rootChannel).serialize(),
             HTTP2Frame(type: .data, flags: [], streamID: rootChannel, payload: emptyRootDictionary).serialize(),
             HTTP2Frame.remoteXPCHeaders(streamID: replyChannel).serialize(),
-            HTTP2Frame(type: .data, flags: [], streamID: replyChannel, payload: replyInit).serialize(),
-            HTTP2Frame(type: .data, flags: [], streamID: rootChannel, payload: rootTerminator).serialize()
+            HTTP2Frame(type: .data, flags: [], streamID: rootChannel, payload: rootTerminator).serialize(),
+            HTTP2Frame(type: .data, flags: [], streamID: replyChannel, payload: replyInit).serialize()
         ]
     }
 
@@ -186,11 +198,17 @@ import Foundation
     }
 
     private func receiveMessage(from streamID: UInt32) async throws -> RemoteXPCValue {
+        try await receiveMessage(from: [streamID])
+    }
+
+    private func receiveMessage(from streamIDs: [UInt32]) async throws -> RemoteXPCValue {
         while true {
-            if var messages = receivedMessages[streamID], !messages.isEmpty {
-                let message = messages.removeFirst()
-                receivedMessages[streamID] = messages
-                return message
+            for streamID in streamIDs {
+                if var messages = receivedMessages[streamID], !messages.isEmpty {
+                    let message = messages.removeFirst()
+                    receivedMessages[streamID] = messages
+                    return message
+                }
             }
             try await pump()
         }
@@ -201,6 +219,7 @@ import Foundation
 
         switch frame.type {
         case .settings:
+            receivedSettingsFrame = true
             if !frame.flags.contains(.endStreamOrAck) {
                 try applyPeerSettings(frame.payload)
                 try await socket.write(HTTP2Frame.settings(ack: true).serialize())
@@ -246,6 +265,7 @@ import Foundation
         case .goAway:
             let lastStreamID = Self.readUInt32(frame.payload, at: 0).map { $0 & 0x7FFF_FFFF }
             throw ConnectionError.peerGoAway(
+                phase: phase,
                 lastStreamID: lastStreamID,
                 errorCode: Self.readUInt32(frame.payload, at: 4),
                 debugData: frame.payload.count > 8 ? Data(frame.payload.dropFirst(8)) : Data()

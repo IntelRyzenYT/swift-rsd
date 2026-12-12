@@ -41,24 +41,30 @@ enum NetworkByteStreamError: LocalizedError {
         }
         
         let task = Task {
+            let hasResumed = Mutex(false)
+            
+            @Sendable func tryResume() -> Bool {
+                hasResumed.withLock { flag in
+                    guard !flag else { return false }
+                    flag = true
+                    return true
+                }
+            }
+            
             try await withCheckedThrowingContinuation { continuation in
-                let didResume = Mutex(false)
+                
+
                 
                 connection.stateUpdateHandler = { state in
-                    let shouldContinue = !didResume.withLock({ $0 })
-                    
-                    guard shouldContinue else { return }
-                    
                     switch state {
                     case .ready:
-                        didResume.withLock { $0 = true }
-                        continuation.resume()
+                        if tryResume() {
+                            continuation.resume()
+                        }
                     case .failed(let error):
-                        didResume.withLock { $0 = true }
-                        continuation.resume(throwing: error)
+                        if tryResume() { continuation.resume(throwing: error) }
                     case .cancelled:
-                        didResume.withLock { $0 = true }
-                        continuation.resume(throwing: CancellationError())
+                        if tryResume() { continuation.resume(throwing: CancellationError()) }
                     default:
                         break
                     }

@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/IntelRyzenYT/swift-sock",
       "state" : {
-        "revision" : "69083bd96936f313bfc84b3c2d9664f18d57242e",
-        "version" : "0.5.1"
+        "revision" : "6471d5d96ee2481371dc32aa1f8cc776de25f22d",
+        "version" : "0.5.2"
       }
     },
     {

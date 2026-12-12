@@ -41,7 +41,7 @@ import SwiftyJSON
     try JSONSerialization.data(withJSONObject: [
         "message": [
             "streamEncrypted": [
-                "_0": ciphertext
+                "_0": ciphertext.base64EncodedString()
             ]
         ],
         "originatedBy": origin,
