@@ -70,12 +70,16 @@ import TLV
         ).toJSON()
     }
     
-    @_spi(Package) public static func createPairingData(with tlv8Data: Data, startNewSession: Bool) throws -> Data {
+    @_spi(Package) public static func createPairingData(
+        with tlv8Data: Data,
+        kind: String = "verifyManualPairing",
+        startNewSession: Bool
+    ) throws -> Data {
         return try self.event(
             .pairingData((
                 .init(
                     data: tlv8Data, 
-                    kind: "verifyManualPairing", 
+                    kind: kind, 
                     startNewSession: startNewSession
                 )
             ))
@@ -127,9 +131,9 @@ import TLV
     case pairVerifyFailed(EmptyPayload = EmptyPayload())
     
     @_spi(Package) public struct PairingData: Codable {
-        let data: Data
-        let kind: String
-        let startNewSession: Bool?
+        @_spi(Package) public let data: Data
+        @_spi(Package) public let kind: String
+        @_spi(Package) public let startNewSession: Bool?
     }
 }
 

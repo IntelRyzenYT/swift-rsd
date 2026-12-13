@@ -78,10 +78,11 @@ extension PacketByteStream where T == RPPairingPacket {
         sequenceNumber += 1
     }
     
-    @_spi(Package) public func sendPlain(_ plaintext: Data) async throws {
+    @_spi(Package) public func sendPlain(_ plaintext: Data, originatedBy origin: String = "host") async throws {
         let envelope = try wrapInEnvelope(
             plaintext,
-            sequenceNumber: sequenceNumber
+            sequenceNumber: sequenceNumber,
+            originatedBy: origin
         )
         
         let packet = T(contents: envelope)
