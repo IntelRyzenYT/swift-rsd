@@ -6,6 +6,45 @@ import TLV
     case request(Request)
     case response(Response)
     
+    private enum CodingKeys: String, CodingKey {
+        case event
+        case request
+        case response
+    }
+    
+    private enum PayloadKeys: String, CodingKey {
+        case payload = "_0"
+    }
+    
+    @_spi(Package) public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        
+        if container.contains(.response) {
+            self = .response(try container.decode(Response.self, forKey: .response))
+        } else if container.contains(.request) {
+            let payload = try container.nestedContainer(keyedBy: PayloadKeys.self, forKey: .request)
+            self = .request(try payload.decode(Request.self, forKey: .payload))
+        } else {
+            let payload = try container.nestedContainer(keyedBy: PayloadKeys.self, forKey: .event)
+            self = .event(try payload.decode(Event.self, forKey: .payload))
+        }
+    }
+    
+    @_spi(Package) public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        
+        switch self {
+        case .response(let response):
+            try container.encode(response, forKey: .response)
+        case .request(let request):
+            var payload = container.nestedContainer(keyedBy: PayloadKeys.self, forKey: .request)
+            try payload.encode(request, forKey: .payload)
+        case .event(let event):
+            var payload = container.nestedContainer(keyedBy: PayloadKeys.self, forKey: .event)
+            try payload.encode(event, forKey: .payload)
+        }
+    }
+    
     @_spi(Package) public func toJSON() throws -> Data {
         let encoder = JSONEncoder()
         encoder.dataEncodingStrategy = .base64
