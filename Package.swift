@@ -79,7 +79,9 @@ let package = Package(
             name: "RSDCoreTests",
             dependencies: [
                 "RSDCore",
-                "RSDShared"
+                "RSDShared",
+                "TLV",
+                .product(name: "SRPKit", package: "SRPkit")
             ]
         )
     ]
