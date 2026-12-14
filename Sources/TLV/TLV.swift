@@ -36,6 +36,11 @@ public enum PairingDataComponentType: UInt8, Sendable {
 }
 
 public struct TLV8Item: Sendable {
+    /// Creates a TLV item with the specified type and value
+    ///
+    /// - Parameters:
+    ///   - type: The TLV component type
+    ///   - value: The component's raw bytes
     public init(type: PairingDataComponentType, value: Data) {
         self.type = type
         self.value = value
@@ -49,6 +54,10 @@ public struct TLV8 {
         case malformedTLV
         case unknownTLV(_ unknown: UInt8)
     }
+    /// Serializes TLV items, splitting values longer than 255 bytes into chunks
+    ///
+    /// - Parameter items: The TLV items to encode
+    /// - Returns: Their TLV8 wire representation
     public static func serialize(items: [TLV8Item]) -> Data {
         var ret = Data()
         for item in items {
@@ -64,6 +73,12 @@ public struct TLV8 {
         return ret
     }
 
+    /// Parses TLV8 items from their wire representation
+    ///
+    /// - Parameter input: The encoded TLV8 bytes
+    /// - Returns: The parsed items
+    /// - Throws: `TLV8Error.malformedTLV` for truncated data, or
+    ///   `TLV8Error.unknownTLV` for an unrecognized component type
     public static func deserialize(input: Data) throws(TLV8Error) -> [TLV8Item] {
         var idx = 0
         var result = [TLV8Item]()
@@ -90,6 +105,12 @@ public struct TLV8 {
         return result
     }
 
+    /// Concatenates the values of all items matching a component type
+    ///
+    /// - Parameters:
+    ///   - type: The component type to collect
+    ///   - items: The items to search
+    /// - Returns: The concatenated value, or `nil` if no matching items exist
     public static func collect(_ type: PairingDataComponentType, from items: [TLV8Item]) -> Data? {
         let values = items.filter { $0.type == type }.map(\.value)
         return values.isEmpty ? nil : values.reduce(Data(), +)

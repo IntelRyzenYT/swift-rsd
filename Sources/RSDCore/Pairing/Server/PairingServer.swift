@@ -40,6 +40,12 @@ public actor PairingServer {
     private let pinCallback: @Sendable (Int) async -> ()
     private let pairingCallback: @Sendable (PairedDevice) async -> ()
 
+    /// Creates a listener that handles incoming device pairing requests
+    ///
+    /// - Parameters:
+    ///   - hostInfo: Host identity and pairing capabilities to advertise
+    ///   - pinCallback: Called with the generated PIN when PIN pairing is enabled
+    ///   - pairingCallback: Called with the paired device after successful pairing
     public init(
         hostInfo: HostInfo,
         pinCallback: @Sendable @escaping (Int) async -> (),
@@ -50,6 +56,9 @@ public actor PairingServer {
         self.pairingCallback = pairingCallback
     }
 
+    /// Starts listening for incoming pairing connections
+    ///
+    /// - Throws: If the pairing listener cannot be started
     public func start() async throws {
         if listener == nil {
             listener = PairingServerListener(hostInfo: hostInfo) { [weak self] stream in
@@ -59,6 +68,7 @@ public actor PairingServer {
         try await listener?.start()
     }
 
+    /// Stops listening for incoming pairing connections
     public func stop() async {
         await listener?.stop()
     }

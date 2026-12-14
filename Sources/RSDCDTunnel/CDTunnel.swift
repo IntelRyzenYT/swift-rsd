@@ -20,7 +20,7 @@ import Sock
 
 private enum CDTunnelError: Error {
     case invalidMagic
-    case invalidResponse
+    case invalidResponse(String)
     case invalidMTU
     case connectionClosed
     case invalidIPv6Packet
@@ -127,7 +127,7 @@ private struct CDTunnelHandshakeResponse: Decodable {
         let response = try await remoteXPC.performRSDHandshake()
         guard case let .dictionary(responseFields) = response,
               case let .dictionary(services)? = responseFields["Services"] else {
-            throw CDTunnelError.invalidResponse
+            throw CDTunnelError.invalidResponse("expected a Services dictionary")
         }
 
         if case let .dictionary(properties)? = responseFields["Properties"],
@@ -138,10 +138,21 @@ private struct CDTunnelHandshakeResponse: Decodable {
         var result: [String: RSDServiceInfo] = [:]
         for (serviceName, value) in services {
             guard case let .dictionary(service) = value,
-                  let port = Self.servicePort(from: service["Port"]),
-                  case let .dictionary(properties)? = service["Properties"],
-                  case let .bool(usesRemoteXPC)? = properties["UsesRemoteXPC"] else {
-                throw CDTunnelError.invalidResponse
+                  let port = Self.servicePort(from: service["Port"]) else {
+                throw CDTunnelError.invalidResponse("service \(serviceName) is not a valid remote service")
+            }
+
+            let properties: [String: RemoteXPCValue]
+            if case let .dictionary(value)? = service["Properties"] {
+                properties = value
+            } else {
+                properties = [:]
+            }
+            let usesRemoteXPC: Bool
+            if case let .bool(value)? = properties["UsesRemoteXPC"] {
+                usesRemoteXPC = value
+            } else {
+                usesRemoteXPC = false
             }
 
             result[serviceName] = RSDServiceInfo(

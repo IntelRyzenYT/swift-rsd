@@ -20,6 +20,12 @@ public actor RemoteDevice: Sendable {
         self.pairingClient = PairingClient(stream: stream, pairingFile: pairingFile)
     }
     
+    /// Creates a new RemoteDevice with a host, port, and a pairing file
+    ///
+    /// - Parameters:
+    ///   - host: The IP address of the endpoint, e.g. 10.7.0.1
+    ///   - port: The port of the endpoint, e.g. 49152
+    ///   - pairingFile: An existing RPPairingFile
     public init(host: String, port: UInt16, pairingFile: RPPairingFile) throws {
         let queue = DispatchQueue(label: "com.intelryzen.swiftrsd.remotedevice")
         self.init(stream: 
@@ -28,6 +34,9 @@ public actor RemoteDevice: Sendable {
         )
     }
     
+    /// Connects to the RemoteDevice
+    ///
+    /// This is required for most operations to work properly
     public func connect() async throws {
         guard !connected else { return }
 
@@ -35,6 +44,9 @@ public actor RemoteDevice: Sendable {
         connected = true
     }
     
+    /// Returns all of the available RSD services
+    ///
+    /// - Returns: A dictionary of RSD services
     public func getRSDServices() async throws -> [String: RSDServiceInfo] {
         if let rsdServices {
             return rsdServices
@@ -49,6 +61,9 @@ public actor RemoteDevice: Sendable {
         return services
     }
 
+    /// Gets the UDID of the device
+    ///
+    /// - Returns: A String containing the UDID
     public func getUDID() async throws -> String {
         if let udid {
             return udid
@@ -116,6 +131,9 @@ public actor RemoteDevice: Sendable {
 }
 
 extension RemoteDevice: ServiceProvider {
+    /// Opens a stream to a named RSD service
+    ///
+    /// - Parameter service: The RSD service name
     public func openStream(for service: String) async throws -> any ByteStream {
         let cdtunnel = try await self.establishCDTunnel()
         let rsdServices = try await self.getRSDServices()

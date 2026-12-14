@@ -9,6 +9,7 @@ public enum LockdownError: Error, Sendable {
 }
 
 public actor LockdownClient: RemoteService {
+    /// The RSD service name for the trusted Lockdown service
     public static let serviceName = "com.apple.mobile.lockdown.remote.trusted"
 
     private let stream: any ByteStream
@@ -19,11 +20,20 @@ public actor LockdownClient: RemoteService {
         self.timeout = timeout
     }
 
+    /// Creates a Lockdown client and performs the RSD service check-in
+    ///
+    /// - Parameter stream: An open stream to the Lockdown service
+    /// - Throws: If the check-in fails or the stream cannot be read
     public init(stream: any ByteStream) async throws {
         self.init(connection: stream)
         try await checkIn()
     }
 
+    /// Requests a value from the Lockdown service
+    ///
+    /// - Parameter key: The key to look up
+    /// - Returns: The non-empty string value for the key
+    /// - Throws: If Lockdown rejects the request or the value is missing
     public func getValue(key: String) async throws -> String {
         let response = try await request(["Label": "swift-rsd", "Request": "GetValue", "Key": key])
 
@@ -36,6 +46,7 @@ public actor LockdownClient: RemoteService {
         return value
     }
 
+    /// Closes the underlying service stream
     public nonisolated func close() {
         stream.close()
     }
