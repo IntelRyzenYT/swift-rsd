@@ -9,20 +9,33 @@ public enum InstallationProxyError: Error, Sendable {
 }
 
 public actor InstallationProxyService: RemoteService {
+    /// The RSD service name for Installation Proxy
     public static let serviceName = "com.apple.mobile.installation_proxy.shim.remote"
 
     private let stream: any ByteStream
     private var operationInProgress = false
 
+    /// Creates an Installation Proxy service and performs its RSD check-in
+    ///
+    /// - Parameter stream: An open stream to Installation Proxy
+    /// - Throws: If the RSD check-in fails
     public init(stream: any ByteStream) async throws {
         self.stream = stream
         try await checkIn()
     }
 
+    /// Closes the underlying service stream
     public nonisolated func close() {
         stream.close()
     }
 
+    /// Looks up installed applications
+    ///
+    /// - Parameters:
+    ///   - applicationType: The app type filter, such as `Any`, `User`, or `System`
+    ///   - bundleIdentifiers: Optional bundle identifiers to restrict the lookup
+    /// - Returns: A dictionary keyed by bundle identifier with each app's metadata
+    /// - Throws: If the request fails or the response is invalid
     public func getApps(
         applicationType: String = "Any",
         bundleIdentifiers: [String]? = nil
@@ -46,6 +59,13 @@ public actor InstallationProxyService: RemoteService {
         return results
     }
 
+    /// Installs an application package
+    ///
+    /// - Parameters:
+    ///   - packagePath: The package path on the device
+    ///   - options: Installation options sent as `ClientOptions`
+    ///   - progress: Called with progress percentages reported by the service
+    /// - Throws: If Installation Proxy reports an error or the operation fails
     public func install(
         packagePath: String,
         options: [String: Any] = [:],
@@ -62,6 +82,13 @@ public actor InstallationProxyService: RemoteService {
         try await waitForCompletion(progress: progress)
     }
 
+    /// Upgrades an installed application from a package
+    ///
+    /// - Parameters:
+    ///   - packagePath: The package path on the device
+    ///   - options: Upgrade options sent as `ClientOptions`
+    ///   - progress: Called with progress percentages reported by the service
+    /// - Throws: If Installation Proxy reports an error or the operation fails
     public func upgrade(
         packagePath: String,
         options: [String: Any] = [:],
@@ -78,6 +105,13 @@ public actor InstallationProxyService: RemoteService {
         try await waitForCompletion(progress: progress)
     }
 
+    /// Uninstalls an application
+    ///
+    /// - Parameters:
+    ///   - bundleIdentifier: The app's bundle identifier
+    ///   - options: Uninstall options sent as `ClientOptions`
+    ///   - progress: Called with progress percentages reported by the service
+    /// - Throws: If Installation Proxy reports an error or the operation fails
     public func uninstall(
         bundleIdentifier: String,
         options: [String: Any] = [:],
@@ -94,6 +128,13 @@ public actor InstallationProxyService: RemoteService {
         try await waitForCompletion(progress: progress)
     }
 
+    /// Checks whether the device supports the requested capabilities
+    ///
+    /// - Parameters:
+    ///   - capabilities: The capability values to check
+    ///   - options: Options sent as `ClientOptions`
+    /// - Returns: `true` if the device reports that the capabilities match
+    /// - Throws: If the request fails or the response is invalid
     public func checkCapabilitiesMatch(
         capabilities: [Any],
         options: [String: Any] = [:]
@@ -113,6 +154,11 @@ public actor InstallationProxyService: RemoteService {
         return result
     }
 
+    /// Browses installed applications, collecting paged results
+    ///
+    /// - Parameter options: Browse options sent as `ClientOptions`
+    /// - Returns: The application metadata entries returned by the service
+    /// - Throws: If Installation Proxy reports an error or the request fails
     public func browse(options: [String: Any] = [:]) async throws -> [[String: Any]] {
         try beginOperation()
         defer { endOperation() }

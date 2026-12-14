@@ -23,6 +23,13 @@ public struct HostInfo: Sendable {
     /// Whether you want to allow pinless pairing or not
     public let allowsPinlessPairing: Bool
     
+    /// Creates host information used during remote pairing
+    ///
+    /// - Parameters:
+    ///   - name: The display name advertised to the device
+    ///   - model: The host model identifier advertised during pairing
+    ///   - wireProtocolVersion: The Remote Pairing wire protocol version
+    ///   - allowsPinlessPairing: Whether to permit pairing without a PIN
     public init(
         name: String = "SwiftRSD",
         model: String = "Mac17,7",

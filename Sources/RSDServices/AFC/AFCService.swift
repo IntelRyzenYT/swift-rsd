@@ -3,6 +3,7 @@ import RSDCore
 @_spi(Package) import RSDShared
 
 public actor AFCService: RemoteService {
+    /// The RSD service name for AFC
     public static let serviceName = "com.apple.afc.shim.remote"
 
     static let maximumTransferSize = 1024 * 1024
@@ -12,19 +13,35 @@ public actor AFCService: RemoteService {
     private var operationInProgress = false
     private var operationWaiters: [CheckedContinuation<Void, Never>] = []
     
+    /// Creates an AFC service and performs its RSD check-in
+    ///
+    /// - Parameter stream: An open stream to the AFC service
+    /// - Throws: If the RSD check-in fails
     public init(stream: any ByteStream) async throws {
         try await self.init(stream: stream, shouldCheckin: true)
     }
 
+    /// Creates an AFC service, optionally skipping RSD check-in for an already-vended stream
+    ///
+    /// - Parameters:
+    ///   - stream: An open stream carrying AFC traffic
+    ///   - shouldCheckin: Whether to perform the AFC RSD check-in before using the stream
+    /// - Throws: If the requested check-in fails
     public init(stream: any ByteStream, shouldCheckin: Bool) async throws {
         self.stream = stream
         if shouldCheckin { try await checkIn() }
     }
 
+    /// Closes the underlying AFC stream
     public nonisolated func close() {
         stream.close()
     }
 
+    /// Lists the names in a directory
+    ///
+    /// - Parameter path: The device-side directory path
+    /// - Returns: The directory entry names
+    /// - Throws: If the AFC request fails or the response is malformed
     public func listDirectory(at path: String) async throws -> [String] {
         let response = try await sendOperation(
             .readDirectory,
@@ -35,15 +52,31 @@ public actor AFCService: RemoteService {
             .map { String(decoding: $0, as: UTF8.self) }
     }
 
+    /// Creates a directory
+    ///
+    /// - Parameter path: The device-side path to create
+    /// - Throws: If AFC cannot create the directory
     public func makeDirectory(at path: String) async throws {
         _ = try await sendOperation(.makeDirectory, headerPayload: try pathData(path))
     }
 
+    /// Removes a file or directory
+    ///
+    /// - Parameters:
+    ///   - path: The device-side path to remove
+    ///   - recursively: Whether to remove the directory and its contents
+    /// - Throws: If AFC cannot remove the item
     public func removeItem(at path: String, recursively: Bool = false) async throws {
         let operation: AFCOperation = recursively ? .removePathAndContents : .removePath
         _ = try await sendOperation(operation, headerPayload: try pathData(path))
     }
 
+    /// Renames or moves a file or directory
+    ///
+    /// - Parameters:
+    ///   - source: The current device-side path
+    ///   - destination: The new device-side path
+    /// - Throws: If AFC cannot rename the item
     public func renameItem(at source: String, to destination: String) async throws {
         var headerPayload = try pathData(source)
         headerPayload.append(0)
@@ -52,6 +85,13 @@ public actor AFCService: RemoteService {
         _ = try await sendOperation(.renamePath, headerPayload: headerPayload)
     }
 
+    /// Creates a hard link or symbolic link
+    ///
+    /// - Parameters:
+    ///   - path: The device-side path where the link is created
+    ///   - target: The path the new link points to
+    ///   - type: The kind of link to create
+    /// - Throws: If AFC cannot create the link
     public func makeLink(
         at path: String,
         pointingTo target: String,
@@ -66,26 +106,50 @@ public actor AFCService: RemoteService {
         _ = try await sendOperation(.makeLink, headerPayload: headerPayload)
     }
 
+    /// Retrieves raw key/value metadata for a file or directory
+    ///
+    /// - Parameter path: The device-side path to inspect
+    /// - Returns: AFC metadata attributes keyed by name
+    /// - Throws: If AFC fails or the returned attributes are malformed
     public func fileInfo(at path: String) async throws -> [String: String] {
         let response = try await sendOperation(.getFileInfo, headerPayload: try pathData(path))
         return try Self.parseKeyValues(response.payload)
     }
 
+    /// Retrieves raw key/value information about the device filesystem
+    ///
+    /// - Returns: AFC device attributes keyed by name
+    /// - Throws: If AFC fails or the returned attributes are malformed
     public func deviceInfo() async throws -> [String: String] {
         let response = try await sendOperation(.getDeviceInfo)
         return try Self.parseKeyValues(response.payload)
     }
 
+    /// Retrieves raw key/value information about the AFC connection
+    ///
+    /// - Returns: AFC connection attributes keyed by name
+    /// - Throws: If AFC fails or the returned attributes are malformed
     public func connectionInfo() async throws -> [String: String] {
         let response = try await sendOperation(.getConnectionInfo)
         return try Self.parseKeyValues(response.payload)
     }
 
+    /// Requests the device-computed hash of a file
+    ///
+    /// - Parameter path: The device-side file path
+    /// - Returns: The raw hash bytes reported by the device
+    /// - Throws: If AFC cannot compute the hash
     public func fileHash(at path: String) async throws -> Data {
         let response = try await sendOperation(.getFileHash, headerPayload: try pathData(path))
         return response.payload
     }
 
+    /// Sets a file's modification time
+    ///
+    /// - Parameters:
+    ///   - path: The device-side file path
+    ///   - nanosecondsSinceEpoch: The modification time in nanoseconds since the Unix epoch
+    /// - Throws: If AFC cannot update the timestamp
     public func setModificationTime(at path: String, nanosecondsSinceEpoch: UInt64) async throws {
         var headerPayload = Data()
         headerPayload.appendLE(nanosecondsSinceEpoch)
@@ -93,6 +157,13 @@ public actor AFCService: RemoteService {
         _ = try await sendOperation(.setFileTime, headerPayload: headerPayload)
     }
 
+    /// Opens a file and returns a handle for file operations
+    ///
+    /// - Parameters:
+    ///   - path: The device-side file path
+    ///   - mode: The AFC open mode
+    /// - Returns: A handle that must be closed with `AFCFileHandle.close()`
+    /// - Throws: If AFC cannot open the file or the response is invalid
     public func openFile(
         at path: String,
         mode: AFCFileOpenMode = .readOnly

@@ -3,6 +3,7 @@ import RSDCore
 @_spi(Package) import RSDShared
 
 public actor HouseArrestService: RemoteService {
+    /// The RSD service name for House Arrest
     public static let serviceName = "com.apple.mobile.house_arrest.shim.remote"
     
     private let stream: any ByteStream
@@ -44,15 +45,29 @@ public actor HouseArrestService: RemoteService {
         }
     }
     
+    /// Creates a House Arrest service and performs its RSD check-in
+    ///
+    /// - Parameter stream: An open stream to the House Arrest service
+    /// - Throws: If the RSD check-in fails
     public init(stream: any ByteStream) async throws {
         self.stream = stream
         try await checkIn()
     }
 
+    /// Vends an app's full container over AFC
+    ///
+    /// - Parameter bundleIdentifier: The app's bundle identifier
+    /// - Returns: An AFC service rooted at the app container
+    /// - Throws: If the app cannot be vended or the response is invalid
     public func vendContainer(bundleIdentifier: String) async throws -> AFCService {
         return try await vend(bundleIdentifier: bundleIdentifier, command: .vendContainer)
     }
     
+    /// Vends an app's Documents directory over AFC
+    ///
+    /// - Parameter bundleIdentifier: The app's bundle identifier
+    /// - Returns: An AFC service rooted at the app's Documents directory
+    /// - Throws: If the app cannot be vended or the response is invalid
     public func vendDocuments(bundleIdentifier: String) async throws -> AFCService {
         return try await vend(bundleIdentifier: bundleIdentifier, command: .vendDocuments)
     }
