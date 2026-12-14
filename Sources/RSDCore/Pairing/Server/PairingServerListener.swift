@@ -73,6 +73,7 @@ actor PairingServerListener {
     }
     
     func stop() {
+        listener?.newConnectionHandler = nil
         listener?.cancel()
         listener = nil
         activeSessionTask?.cancel()
@@ -80,6 +81,10 @@ actor PairingServerListener {
     }
     
     private func acceptConnection(_ stream: any ByteStream) {
+        guard listener != nil else {
+            stream.close()
+            return
+        }
         print("Accepting connection...")
         activeSessionTask?.cancel()
         
