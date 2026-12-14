@@ -11,12 +11,12 @@ let package = Package(
     products: [
         .library(
             name: "RSD",
-            targets: ["RSDCore", "RSDCDTunnel", "RSDRemoteXPC"]
-        )
+            targets: ["RSDCore", "RSDCDTunnel", "RSDRemoteXPC", "RSDServices"]
+        ),
     ],
     dependencies: [
         .package(url: "https://github.com/KurishuTeam/MutexBackport", from: "1.0.0"),
-        .package(url: "https://github.com/IntelRyzenYT/swift-sock", from: "0.5.0"),
+        .package(url: "https://github.com/IntelRyzenYT/swift-sock", from: "0.5.2"),
         .package(url: "https://github.com/SwiftyJSON/SwiftyJSON", from: "4.0.0"),
         .package(url: "https://github.com/PlayLoader/SRPkit", from: "0.1.0")
     ],
@@ -67,13 +67,14 @@ let package = Package(
             ]
         ),
         .target(
-            name: "TLV"
-        ),
-        .testTarget(
-            name: "RSDRemoteXPCTests",
+            name: "RSDServices",
             dependencies: [
-                "RSDRemoteXPC"
+                "RSDCore",
+                "RSDShared",
             ]
+        ),
+        .target(
+            name: "TLV"
         ),
         .testTarget(
             name: "RSDCoreTests",
@@ -81,6 +82,7 @@ let package = Package(
                 "RSDCore",
                 "RSDShared",
                 "TLV",
+                "RSDServices",
                 .product(name: "SRPKit", package: "SRPkit")
             ]
         )

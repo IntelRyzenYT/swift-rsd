@@ -1,11 +1,6 @@
 import Foundation
 
 extension Data {
-    mutating func appendLE<T: FixedWidthInteger>(_ value: T) {
-        var le = value.littleEndian
-        Swift.withUnsafeBytes(of: &le) { append(contentsOf: $0) }
-    }
-    
     mutating func padTo4Bytes() {
         let rem = count % 4
         if rem != 0 {
