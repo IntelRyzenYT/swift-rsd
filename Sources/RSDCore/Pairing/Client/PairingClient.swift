@@ -64,6 +64,7 @@ actor PairingClient {
     private func attemptPairVerify() async throws {
         let response = try await sendRequest(try RPPairingMessage.createPairVerify())
         guard let response else { throw PairingClientError.badResponse(nil) }
+        print(String(data: response, encoding: .utf8) ?? "Bad response")
         _ = try RPPairingMessage.fromJSON(response) // will throw if its an invalid response, but can be safely ignored
     }
     
