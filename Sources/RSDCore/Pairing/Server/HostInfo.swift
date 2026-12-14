@@ -41,10 +41,6 @@ public struct HostInfo: Sendable {
         self.allowsPinlessPairing = allowsPinlessPairing
     }
     
-    public static func `default`() -> HostInfo {
-        return .init()
-    }
-    
     static func uuidV3(dnsName: String) -> String {
         let namespace: [UInt8] = [
             0x6b, 0xa7, 0xb8, 0x10, 0x9d, 0xad, 0x11, 0xd1,

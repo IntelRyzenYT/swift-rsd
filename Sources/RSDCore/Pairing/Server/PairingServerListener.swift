@@ -75,19 +75,25 @@ actor PairingServerListener {
     func stop() {
         listener?.cancel()
         listener = nil
+        activeSessionTask?.cancel()
+        activeSessionTask = nil
     }
     
     private func acceptConnection(_ stream: any ByteStream) {
         print("Accepting connection...")
         activeSessionTask?.cancel()
         
-        activeSessionTask = Task {
-            defer { stream.close() }
-            
-            do {
-                try await connectionCallback(stream)
-            } catch {
-                print(error)
+        activeSessionTask = Task { [connectionCallback] in
+            await withTaskCancellationHandler {
+                defer { stream.close() }
+                
+                do {
+                    try await connectionCallback(stream)
+                } catch {
+                    print(error)
+                }
+            } onCancel: {
+                stream.close()
             }
         }
     }
