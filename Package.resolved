@@ -1,6 +1,15 @@
 {
-  "originHash" : "eb02c7ce1cfbb22917a5c713996729872afaa2dd40bc7dd3fee84318356788d2",
+  "originHash" : "eae1c1065c5338962083c3ec5d1e72ba220dee12500b9cab6bb280e2907dc3f0",
   "pins" : [
+    {
+      "identity" : "bigint",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/attaswift/BigInt.git",
+      "state" : {
+        "revision" : "e07e00fa1fd435143a2dcf8b7eec9a7710b2fdfe",
+        "version" : "5.7.0"
+      }
+    },
     {
       "identity" : "mutexbackport",
       "kind" : "remoteSourceControl",
@@ -8,6 +17,15 @@
       "state" : {
         "revision" : "e6a002b94a41d277a87265cfc99f2aaa49abca42",
         "version" : "1.0.1"
+      }
+    },
+    {
+      "identity" : "srpkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/PlayLoader/SRPkit",
+      "state" : {
+        "revision" : "7acec085a0f53430be23488dde58e8406f79eeac",
+        "version" : "0.1.0"
       }
     },
     {

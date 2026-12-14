@@ -52,9 +52,14 @@ public struct TLV8 {
     public static func serialize(items: [TLV8Item]) -> Data {
         var ret = Data()
         for item in items {
-            ret.append(item.type.rawValue)
-            ret.append(UInt8(item.value.count))
-            ret.append(contentsOf: item.value)
+            var remaining = item.value[...]
+            repeat {
+                let chunk = remaining.prefix(255)
+                ret.append(item.type.rawValue)
+                ret.append(UInt8(chunk.count))
+                ret.append(contentsOf: chunk)
+                remaining = remaining.dropFirst(chunk.count)
+            } while !remaining.isEmpty
         }
         return ret
     }
@@ -83,5 +88,10 @@ public struct TLV8 {
         }
 
         return result
+    }
+
+    public static func collect(_ type: PairingDataComponentType, from items: [TLV8Item]) -> Data? {
+        let values = items.filter { $0.type == type }.map(\.value)
+        return values.isEmpty ? nil : values.reduce(Data(), +)
     }
 }

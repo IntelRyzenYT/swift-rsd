@@ -18,9 +18,16 @@ enum NetworkByteStreamError: LocalizedError {
     private let queue: DispatchQueue
     private var connectTask: Task<Void, Error>?
     
-    init(endpoint: NWEndpoint, parameters: NWParameters = .tcp, queue: DispatchQueue) {
-        self.connection = NWConnection(to: endpoint, using: parameters)
+    @_spi(Package) public init(connection: NWConnection, queue: DispatchQueue) {
+        self.connection = connection
         self.queue = queue
+    }
+    
+    @_spi(Package) public init(endpoint: NWEndpoint, parameters: NWParameters = .tcp, queue: DispatchQueue) {
+        self.init(
+            connection: NWConnection(to: endpoint, using: parameters),
+            queue: queue
+        )
     }
     
     @_spi(Package) public init(host: String, port: UInt16, parameters: NWParameters = .tcp,  queue: DispatchQueue) throws {

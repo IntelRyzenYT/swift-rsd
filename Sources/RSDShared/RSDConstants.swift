@@ -33,5 +33,6 @@ func binaryString(_ string: String) -> Data {
 
     @_spi(Package) public struct ServiceTypes {
         @_spi(Package) public static let remotePairingServiceType = "_remotepairing._tcp."
+        @_spi(Package) public static let pairableHostServiceType = "_remotepairing-pairable-host._tcp"
     }
 }
