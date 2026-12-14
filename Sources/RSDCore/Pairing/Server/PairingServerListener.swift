@@ -29,7 +29,7 @@ actor PairingServerListener {
             name: hostInfo.identifier,
             type: RSDConstants.ServiceTypes.pairableHostServiceType,
             domain: nil,
-            txtRecord: buildTXTRecord(serviceIdentifier: UUID())
+            txtRecord: buildTXTRecord()
         )
         
         let queue = self.queue
@@ -73,29 +73,40 @@ actor PairingServerListener {
     }
     
     func stop() {
+        listener?.newConnectionHandler = nil
         listener?.cancel()
         listener = nil
+        activeSessionTask?.cancel()
+        activeSessionTask = nil
     }
     
     private func acceptConnection(_ stream: any ByteStream) {
+        guard listener != nil else {
+            stream.close()
+            return
+        }
         print("Accepting connection...")
         activeSessionTask?.cancel()
         
-        activeSessionTask = Task {
-            defer { stream.close() }
-            
-            do {
-                try await connectionCallback(stream)
-            } catch {
-                print(error)
+        activeSessionTask = Task { [connectionCallback] in
+            await withTaskCancellationHandler {
+                defer { stream.close() }
+                
+                do {
+                    try await connectionCallback(stream)
+                } catch {
+                    print(error)
+                }
+            } onCancel: {
+                stream.close()
             }
         }
     }
     
-    private func buildTXTRecord(serviceIdentifier: UUID) -> NWTXTRecord {
+    private func buildTXTRecord() -> NWTXTRecord {
         return NWTXTRecord([
             "name": hostInfo.name,
-            "identifier": serviceIdentifier.uuidString,
+            "identifier": hostInfo.identifier,
             "authTag": hostInfo.authTag.base64EncodedString(),
             "model": hostInfo.model,
             "flags": "1",
