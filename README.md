@@ -40,4 +40,4 @@ Then add the required SwiftRSD products to your target's dependencies.
 
 ## License
 
-This project is licensed under the AGPL-3.0 LICENSE. See [LICENSE](LICENSE) for more information.
+This project is licensed under the MPL-2.0 LICENSE. See [LICENSE](LICENSE) for more information.
