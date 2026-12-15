@@ -6,6 +6,7 @@ public actor RemoteDevice: Sendable {
     private let stream: any ByteStream
     private let pairingFile: RPPairingFile
     private let pairingClient: PairingClient
+    private let host: String
 
     private var connected = false
     private var cdtunnel: CDTunnel?
@@ -28,6 +29,7 @@ public actor RemoteDevice: Sendable {
     ///   - pairingFile: An existing RPPairingFile
     public init(host: String, port: UInt16, pairingFile: RPPairingFile) throws {
         let queue = DispatchQueue(label: "com.intelryzen.swiftrsd.remotedevice")
+        self.host = host
         self.init(stream: 
             try NetworkByteStream(host: host, port: port, queue: queue), 
             pairingFile: pairingFile
@@ -108,7 +110,7 @@ public actor RemoteDevice: Sendable {
 
             let listener = try await pairingClient.createTCPListener()
             return try await CDTunnel(
-                deviceIP: RSDConstants.localDevVPNHost,
+                deviceIP: self.host,
                 listenerPort: listener.port,
                 psk: listener.psk,
                 handshakeUUID: handshakeUUID
