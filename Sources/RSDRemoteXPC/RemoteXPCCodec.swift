@@ -1,3 +1,6 @@
+// Copyright (c) 2026 IntelRyzen
+// SPDX-License-Identifier: MPL-2.0
+
 @_spi(Package) import RSDShared
 import Foundation
 

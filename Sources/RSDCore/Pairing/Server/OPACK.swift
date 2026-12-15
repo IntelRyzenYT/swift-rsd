@@ -1,3 +1,6 @@
+// Copyright (c) 2026 IntelRyzen
+// SPDX-License-Identifier: MPL-2.0
+
 // based on the opack implementation in https://github.com/jkcoxson/idevice
 import Foundation
 

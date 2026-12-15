@@ -1,3 +1,6 @@
+// Copyright (c) 2026 IntelRyzen
+// SPDX-License-Identifier: MPL-2.0
+
 // direct port of https://github.com/jkcoxson/idevice/blob/master/idevice/src/remote_pairing/tlv.rs
 import Foundation
 
