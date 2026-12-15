@@ -1,3 +1,6 @@
+// Copyright (c) 2026 IntelRyzen
+// SPDX-License-Identifier: MPL-2.0
+
 import Foundation
 
 public enum AFCStatus: UInt64, Sendable {

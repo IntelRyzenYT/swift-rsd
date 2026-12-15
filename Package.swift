@@ -1,5 +1,6 @@
 // swift-tools-version: 6.0
-// The swift-tools-version declares the minimum version of Swift required to build this package.
+// Copyright (c) 2026 IntelRyzen
+// SPDX-License-Identifier: MPL-2.0
 
 import PackageDescription
 
