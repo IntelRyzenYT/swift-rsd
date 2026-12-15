@@ -14,10 +14,10 @@ public actor RemoteDevice: Sendable {
     private var udid: String?
     private var cdtunnelTask: Task<CDTunnel, Error>?
     
-    internal init(stream: any ByteStream, pairingFile: RPPairingFile) {
+    internal init(stream: any ByteStream, pairingFile: RPPairingFile, host: String) {
         self.stream = stream
         self.pairingFile = pairingFile
-        
+        self.host = host
         self.pairingClient = PairingClient(stream: stream, pairingFile: pairingFile)
     }
     
@@ -29,10 +29,10 @@ public actor RemoteDevice: Sendable {
     ///   - pairingFile: An existing RPPairingFile
     public init(host: String, port: UInt16, pairingFile: RPPairingFile) throws {
         let queue = DispatchQueue(label: "com.intelryzen.swiftrsd.remotedevice")
-        self.host = host
         self.init(stream: 
             try NetworkByteStream(host: host, port: port, queue: queue), 
-            pairingFile: pairingFile
+            pairingFile: pairingFile,
+            host: host
         )
     }
     
