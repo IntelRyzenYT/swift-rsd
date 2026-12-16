@@ -1,5 +1,5 @@
 {
-  "originHash" : "eae1c1065c5338962083c3ec5d1e72ba220dee12500b9cab6bb280e2907dc3f0",
+  "originHash" : "d512664333a4ccfc6c93ef6e559b0095a4158308aa2cb809dda63f73f06f83ec",
   "pins" : [
     {
       "identity" : "bigint",
@@ -13,7 +13,7 @@
     {
       "identity" : "mutexbackport",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/KurishuTeam/MutexBackport",
+      "location" : "https://github.com/IntelRyzenYT/MutexBackport",
       "state" : {
         "revision" : "e6a002b94a41d277a87265cfc99f2aaa49abca42",
         "version" : "1.0.1"
