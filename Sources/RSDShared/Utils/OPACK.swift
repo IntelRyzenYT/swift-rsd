@@ -4,7 +4,7 @@
 // based on the opack implementation in https://github.com/jkcoxson/idevice
 import Foundation
 
-enum OPACKError: Error {
+@_spi(Package) public enum OPACKError: Error {
     case unexpectedEnd
     case trailingBytes
     case invalidString
@@ -13,7 +13,7 @@ enum OPACKError: Error {
     case unsupportedTag(UInt8)
 }
 
-indirect enum OPACK: Equatable, Sendable {
+@_spi(Package) public indirect enum OPACK: Equatable, Sendable {
     case bool(Bool)
     case int(UInt64)
     case float(Float)
@@ -23,7 +23,7 @@ indirect enum OPACK: Equatable, Sendable {
     case array([OPACK])
     case dictionary([(String, OPACK)])
 
-    static func == (lhs: OPACK, rhs: OPACK) -> Bool {
+    @_spi(Package) public static func == (lhs: OPACK, rhs: OPACK) -> Bool {
         switch (lhs, rhs) {
         case let (.bool(a), .bool(b)): return a == b
         case let (.int(a), .int(b)): return a == b
@@ -38,22 +38,22 @@ indirect enum OPACK: Equatable, Sendable {
         }
     }
 
-    subscript(key: String) -> OPACK? {
+    @_spi(Package) public subscript(key: String) -> OPACK? {
         guard case let .dictionary(pairs) = self else { return nil }
         return pairs.first { $0.0 == key }?.1
     }
 
-    var string: String? {
+    @_spi(Package) public var string: String? {
         if case let .string(value) = self { return value }
         return nil
     }
 
-    var data: Data? {
+    @_spi(Package) public var data: Data? {
         if case let .data(value) = self { return value }
         return nil
     }
 
-    func encoded() -> Data {
+    @_spi(Package) public func encoded() -> Data {
         var out = Data()
         encode(into: &out)
         return out
@@ -122,7 +122,7 @@ indirect enum OPACK: Equatable, Sendable {
         Data((0..<count).map { UInt8(truncatingIfNeeded: value >> (8 * UInt64($0))) })
     }
 
-    static func decode(_ data: Data) throws -> OPACK {
+    @_spi(Package) public static func decode(_ data: Data) throws -> OPACK {
         var reader = Reader(bytes: [UInt8](data))
         let value = try reader.value()
         guard reader.offset == reader.bytes.count else {

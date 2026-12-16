@@ -3,6 +3,7 @@
 
 import Foundation
 import CryptoKit
+@_spi(Package) import RSDShared
 
 public struct HostInfo: Sendable {
     /// The display name of the host

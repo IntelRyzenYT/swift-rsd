@@ -39,6 +39,18 @@ public actor RemoteDevice: Sendable {
         )
     }
     
+    /// Creates a new RemoteDevice with a pairing file
+    ///
+    /// - Parameters:
+    ///   - pairingFile: An existing RPPairingFile
+    /// - Throws: if the remotepair port was unable to be resolved.
+    public init(pairingFile: RPPairingFile) async throws {
+        let discovery = EndpointDiscovery(altIRK: pairingFile.altIRK)
+        let endpoint = try await discovery.discoverRemotePairEndpoint()
+        
+        try self.init(host: endpoint.host, port: endpoint.port, pairingFile: pairingFile)
+    }
+    
     /// Connects to the RemoteDevice
     ///
     /// This is required for most operations to work properly

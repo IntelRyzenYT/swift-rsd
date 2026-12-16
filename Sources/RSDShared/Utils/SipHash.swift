@@ -3,8 +3,8 @@
 
 import Foundation
 
-enum SipHash {
-    static func hash(key: Data, message: Data) -> UInt64 {
+@_spi(Package) public enum SipHash {
+    @_spi(Package) public static func hash(key: Data, message: Data) -> UInt64 {
         precondition(key.count == 16)
         let key = [UInt8](key)
         let message = [UInt8](message)
@@ -43,7 +43,7 @@ enum SipHash {
         return v0 ^ v1 ^ v2 ^ v3
     }
 
-    static func authTag(altIRK: Data, identifier: String) -> Data {
+    @_spi(Package) public static func authTag(altIRK: Data, identifier: String) -> Data {
         let output = hash(key: altIRK, message: Data(identifier.utf8))
         let bytes = (0..<8).map { UInt8(truncatingIfNeeded: output >> (8 * UInt64($0))) }
         return Data((0..<6).map { bytes[5 - $0] })
