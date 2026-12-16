@@ -32,23 +32,41 @@ public actor RemoteDevice: Sendable {
     ///   - pairingFile: An existing RPPairingFile
     public init(host: String, port: UInt16, pairingFile: RPPairingFile) throws {
         let queue = DispatchQueue(label: "com.intelryzen.swiftrsd.remotedevice")
-        self.init(stream: 
-            try NetworkByteStream(host: host, port: port, queue: queue), 
+
+        self.init(
+            stream: try NetworkByteStream(host: host, port: port, queue: queue),
             pairingFile: pairingFile,
             host: host
         )
     }
-    
-    /// Creates a new RemoteDevice with a pairing file
+
+    /// Creates a new RemoteDevice, discovering any omitted endpoint details.
     ///
     /// - Parameters:
+    ///   - host: The IP address of the endpoint, or `nil` to discover it.
+    ///   - port: The port of the endpoint, or `nil` to discover it.
     ///   - pairingFile: An existing RPPairingFile
-    /// - Throws: if the remotepair port was unable to be resolved.
-    public init(pairingFile: RPPairingFile) async throws {
-        let discovery = EndpointDiscovery(altIRK: pairingFile.altIRK)
-        let endpoint = try await discovery.discoverRemotePairEndpoint()
-        
-        try self.init(host: endpoint.host, port: endpoint.port, pairingFile: pairingFile)
+    public init(host: String? = nil, port: UInt16? = nil, pairingFile: RPPairingFile) async throws {
+        let endpoint: DiscoveredEndpoint?
+        if host == nil || port == nil {
+            let discovery = EndpointDiscovery(altIRK: pairingFile.altIRK)
+            endpoint = try await discovery.discoverRemotePairEndpoint()
+        } else {
+            endpoint = nil
+        }
+
+        guard let resolvedHost = host ?? endpoint?.host,
+              let resolvedPort = port ?? endpoint?.port
+        else {
+            throw RSDError.invalidState("The remote pairing endpoint could not be resolved")
+        }
+
+        let queue = DispatchQueue(label: "com.intelryzen.swiftrsd.remotedevice")
+        self.init(
+            stream: try NetworkByteStream(host: resolvedHost, port: resolvedPort, queue: queue),
+            pairingFile: pairingFile,
+            host: resolvedHost
+        )
     }
     
     /// Connects to the RemoteDevice
