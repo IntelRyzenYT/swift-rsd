@@ -102,5 +102,6 @@ let package = Package(
                 srpKit,
             ]
         ),
-    ]
+    ],
+    swiftLanguageModes: [.v5]
 )
