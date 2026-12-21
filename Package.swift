@@ -16,7 +16,7 @@ let approachableConcurrency: [SwiftSetting] = [
 let package = Package(
     name: "RSD",
     platforms: [
-        .iOS("17.4"),
+        .iOS("18.0"),
         .macOS(.v14),
     ],
     products: [
@@ -102,6 +102,5 @@ let package = Package(
                 srpKit,
             ]
         ),
-    ],
-    swiftLanguageModes: [.v5]
+    ]
 )
